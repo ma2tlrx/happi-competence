@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { SPACES, parseSpace, type Space } from '@/lib/auth/spaces';
 import { getCurrentUser, homePathFor } from '@/lib/auth/session';
+import { Notice } from '@/components/ui/primitives';
 import { cn, safeInternalPath } from '@/lib/utils';
 
 import { SignInForm } from '../auth-forms';
@@ -43,6 +44,15 @@ export default async function ConnexionPage({ searchParams }: { searchParams: Pr
           </nav>
         ) : null}
       </AuthHeading>
+      {params.confirme === '1' ? (
+        <Notice variant="success" title="Votre adresse e-mail est confirmée" className="mb-6">
+          Connectez-vous avec votre adresse e-mail et votre mot de passe.
+        </Notice>
+      ) : params.lien === 'expire' ? (
+        <Notice variant="warning" title="Ce lien n’est plus valide" className="mb-6">
+          Il a déjà été utilisé ou il a expiré. Si votre adresse est déjà confirmée, connectez-vous. Sinon, recommencez l’inscription ou demandez un nouveau lien.
+        </Notice>
+      ) : null}
       <SignInForm next={next} />
       <div className="mt-8 border-t border-line pt-6 text-[0.9375rem] text-ink-muted">
         {config.canSignUp ? (

@@ -24,11 +24,13 @@ export async function GET(request: NextRequest) {
     ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
 
-  const target = new URL(ok ? (next === '/connexion' ? '/' : next) : '/connexion', url.origin);
-  if (!ok) target.searchParams.set('lien', 'expire');
+  // Confirmation d'adresse (pas de suite demandée) : on ferme la session ouverte par le lien et on renvoie
+  // sur la page de connexion, avec un message. La personne se connecte elle-même, sur l'appareil de son choix.
   if (ok && next === '/connexion') {
-    // Adresse confirmée : on renvoie vers l'espace du compte.
-    target.pathname = '/espace';
+    await supabase.auth.signOut();
+    return NextResponse.redirect(new URL('/connexion?confirme=1', url.origin));
   }
+  const target = new URL(ok ? next : '/connexion', url.origin);
+  if (!ok) target.searchParams.set('lien', 'expire');
   return NextResponse.redirect(target);
 }
