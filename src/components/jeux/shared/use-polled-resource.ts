@@ -6,6 +6,9 @@ import type { ApiResult } from '@/lib/jeux/client-undercover';
 
 export type PollError = { status: number; message: string };
 
+/** Délai au-delà duquel une lecture restée sans réponse est abandonnée (la suivante repart aussitôt). */
+const LOAD_TIMEOUT_MS = 15_000;
+
 /**
  * Interroge le serveur à intervalle régulier (en pause quand l'onglet est caché, avec rafraîchissement
  * immédiat au retour). Les réponses arrivées dans le désordre sont ignorées : seule la plus récente compte.
@@ -24,7 +27,11 @@ export function usePolledResource<T>(load: () => Promise<ApiResult<T>>, interval
 
   const refresh = useCallback(async () => {
     const id = ++sequence.current;
-    const result = await loader.current();
+    // Une lecture qui ne revient jamais ne doit pas figer la mise à jour : on la laisse tomber après un délai.
+    const result = await Promise.race([
+      loader.current(),
+      new Promise<{ ok: false; status: number; error: string }>((resolve) => setTimeout(() => resolve({ ok: false, status: 0, error: 'Connexion lente : nouvelle tentative…' }), LOAD_TIMEOUT_MS)),
+    ]);
     if (!alive.current || id !== sequence.current) return;
     if (result.ok) {
       setDataState(result.data);

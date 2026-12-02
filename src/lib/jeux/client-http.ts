@@ -6,6 +6,9 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; 
 
 const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre réseau puis réessayez.';
 
+/** Une requête qui ne répond pas au bout de ce délai est abandonnée : un appel resté en attente ne doit jamais figer l'écran. */
+export const REQUEST_TIMEOUT_MS = 12_000;
+
 export function fallbackMessage(status: number) {
   if (status === 0) return NETWORK_ERROR;
   if (status === 401) return 'Votre session a expiré. Reconnectez-vous pour continuer.';
@@ -19,8 +22,11 @@ export function fallbackMessage(status: number) {
 }
 
 export async function call<T>(path: string, init?: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown }): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(path, {
+      signal: controller.signal,
       method: init?.method ?? 'GET',
       headers: init?.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
@@ -36,6 +42,8 @@ export async function call<T>(path: string, init?: { method?: 'GET' | 'POST' | '
     return { ok: true, data: payload as T };
   } catch {
     return { ok: false, status: 0, error: NETWORK_ERROR };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

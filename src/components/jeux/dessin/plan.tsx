@@ -73,3 +73,15 @@ export function ColorTag({ color, className }: { color: DrawColor; className?: s
     </span>
   );
 }
+
+/** Bandeau de connexion instable : l'écran garde le dernier état connu et se remet à jour dès que la connexion revient. */
+export function StaleBanner({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-orange-300/60 bg-orange-500/15 px-4 py-2 text-sm font-semibold text-orange-100">
+      <span>Connexion instable : cet écran peut être en retard sur la partie.</span>
+      <button type="button" onClick={onRetry} className="min-h-9 rounded-md border border-orange-200/60 px-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-200">
+        Actualiser
+      </button>
+    </div>
+  );
+}

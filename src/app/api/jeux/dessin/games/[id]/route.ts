@@ -1,25 +1,47 @@
 import { connection } from 'next/server';
 
-import { viewFor } from '@/lib/jeux/dessin/engine';
+import { viewFor, findPlayerByUser } from '@/lib/jeux/dessin/engine';
 import { drawViewerKind, settleDraw } from '@/lib/jeux/dessin/server';
 import { error, json, requireViewer, serverError, serviceDb, uuidParam, type Params } from '@/lib/jeux/http';
 import { getDrawGame } from '@/lib/jeux/stores';
+import { createClient } from '@/lib/supabase/server';
 
 /**
  * État de la partie pour l'écran de CHAQUE rôle : l'animateur (avec les indicateurs), le communicant (avec l'image), les
  * dessinateurs (jamais l'image avant la révélation). Réservé aux comptes qui ont une place dans CETTE partie ou qui
  * l'animent, sinon 401 / 403 / 404. À la fin du temps (plus le délai de grâce), la manche passe à la révélation ici.
+ *
+ * Cette route est interrogée toutes les 2 secondes par chaque écran : le chemin courant est donc LÉGER (identité lue dans le
+ * jeton de session, vérifié localement, puis une seule lecture de la partie). La vérification complète du compte (profil, droits,
+ * double authentification) n'est refaite que pour un cas rare (administrateur qui n'est ni propriétaire ni joueur). Toutes les
+ * actions (POST) gardent, elles, les contrôles complets.
  */
 export async function GET(_request: Request, context: Params<'id'>) {
   await connection();
   const id = await uuidParam(context, 'id');
   if (!id) return error('Partie introuvable', 404);
-  const viewer = await requireViewer();
-  if (!viewer.ok) return viewer.response;
   try {
+    const supabase = await createClient();
+    const { data: claimsData } = await supabase.auth.getClaims();
+    const sub = claimsData?.claims?.sub;
+    if (!sub) return error('Connectez-vous avec votre compte pour jouer.', 401);
+
     const game = await getDrawGame(serviceDb(), id);
-    const kind = game ? drawViewerKind(viewer, game) : null;
-    if (!game || !kind) return error('Partie introuvable', 404);
+    if (!game) return error('Partie introuvable', 404);
+
+    let kind: ReturnType<typeof drawViewerKind> =
+      game.ownerId === sub ? { kind: 'host' } : (() => {
+        const seated = findPlayerByUser(game.state, sub);
+        return seated ? { kind: 'player' as const, playerId: seated.id } : null;
+      })();
+    if (!kind) {
+      // Ni propriétaire ni joueur : seul un administrateur peut lire (contrôle complet du compte).
+      const viewer = await requireViewer();
+      if (!viewer.ok) return viewer.response;
+      kind = drawViewerKind(viewer, game);
+    }
+    if (!kind) return error('Partie introuvable', 404);
+
     const state = await settleDraw(id, game.state);
     return json({ game: viewFor(state, kind), serverNow: Date.now() });
   } catch (cause) {

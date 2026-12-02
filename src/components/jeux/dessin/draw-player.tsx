@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 import { AssignColors } from './assign-colors';
 import { DrawingCanvas, type CanvasHandle } from './drawing-canvas';
-import { ColorTag, ReferenceImage } from './plan';
+import { ColorTag, ReferenceImage, StaleBanner } from './plan';
 import { RevealView } from './reveal';
 import { formatClock, useRemainingSeconds, useServerClock } from './use-clock';
 
@@ -29,7 +29,7 @@ import { formatClock, useRemainingSeconds, useServerClock } from './use-clock';
  */
 export function DrawPlayer({ gameId, trial }: { gameId: string; trial: boolean }) {
   const clock = useServerClock();
-  const { data: game, error, setData } = usePolledResource<DrawView>(
+  const { data: game, error, setData, refresh } = usePolledResource<DrawView>(
     () => dessinApi.get(gameId).then((result) => {
       if (!result.ok) return result;
       clock.sync(result.data.serverNow);
@@ -69,6 +69,7 @@ export function DrawPlayer({ gameId, trial }: { gameId: string; trial: boolean }
 
   return (
     <GameStage size="stage" className="py-2">
+      {error && game ? <StaleBanner onRetry={refresh} /> : null}
       <LiveRegion message={announce} />
       {trialNotice}
 

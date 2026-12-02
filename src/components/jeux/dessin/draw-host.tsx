@@ -17,7 +17,7 @@ import { DIFFICULTIES } from '@/lib/jeux/dessin/images';
 import { cn } from '@/lib/utils';
 
 import { ObservationPanel } from './observation-panel';
-import { ReferenceImage } from './plan';
+import { ReferenceImage, StaleBanner } from './plan';
 import { RevealView } from './reveal';
 import { formatClock, useRemainingSeconds, useServerClock } from './use-clock';
 
@@ -30,7 +30,7 @@ const noSubscription = () => () => {};
  */
 export function DrawHost({ gameId }: { gameId: string }) {
   const clock = useServerClock();
-  const { data: game, error, setData } = usePolledResource<DrawView>(
+  const { data: game, error, setData, refresh } = usePolledResource<DrawView>(
     () => dessinApi.get(gameId).then((result) => {
       if (!result.ok) return result;
       clock.sync(result.data.serverNow);
@@ -76,6 +76,7 @@ export function DrawHost({ gameId }: { gameId: string }) {
   return (
     <GameStage size="stage" className="py-2">
       <LiveRegion message={`Manche ${round?.number ?? 0}. Statut : ${game.status}.`} />
+      {error && game ? <StaleBanner onRetry={refresh} /> : null}
       {message ? <p role="alert" className="mx-auto mb-4 max-w-3xl rounded-lg bg-danger-soft px-4 py-2 text-center font-semibold text-danger">{message}</p> : null}
 
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2 text-sm">
