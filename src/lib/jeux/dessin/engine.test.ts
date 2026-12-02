@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  GRACE_MS, assignColors, endGame, finishRound, joinGame, newDrawGame, nextCommunicator, nextRound, pickImage, playerList,
-  saveStrokes, startGame, validateConfig, viewFor, type DrawConfig, type DrawState,
+  GRACE_MS, assignAndStart, assignColors, checkAssignment, endGame, finishRound, joinGame, newDrawGame, nextCommunicator, nextRound, pickImage, playerList,
+  roundKpis, saveStrokes, startGame, validateConfig, viewFor, type DrawConfig, type DrawState,
 } from './engine';
 import { IMAGES, colorsOf, imageById } from './images';
 
@@ -27,10 +27,24 @@ function lobby(names = ['Alice', 'Bruno', 'Chloé', 'Dylan'], overrides: Partial
   return state;
 }
 
-function started(names?: string[], overrides: Partial<DrawConfig> = {}, communicatorId = 'p1', rng = seeded()): DrawState {
+/** Manche 1 lancée : l'image est tirée, le communicant doit encore répartir les couleurs. */
+function assigning(names?: string[], overrides: Partial<DrawConfig> = {}, communicatorId = 'p1', rng = seeded()): DrawState {
   const result = startGame(lobby(names, overrides), { communicatorId, now: T0 + 1000, rng });
   if (!result.ok) throw new Error(result.code);
   return result.result;
+}
+
+/** Le communicant valide la répartition automatique des couleurs : le dessin commence à `at`. */
+function draw(state: DrawState, at = T0 + 2000): DrawState {
+  const round = state.round!;
+  const assignment = assignColors(colorsOf(imageById(round.imageId)!), round.drawerIds);
+  const result = assignAndStart(state, { by: 'communicant', playerId: round.communicatorId, assignment, now: at });
+  if (!result.ok) throw new Error(result.code);
+  return result.result;
+}
+
+function started(names?: string[], overrides: Partial<DrawConfig> = {}, communicatorId = 'p1', rng = seeded()): DrawState {
+  return draw(assigning(names, overrides, communicatorId, rng), T0 + 1000);
 }
 
 describe('configuration', () => {
@@ -89,15 +103,83 @@ describe('attribution des couleurs et de l’image', () => {
     expect(IMAGES.some((image) => image.difficulty === 'difficile')).toBe(true);
   });
 
-  it('démarre la manche 1 : communicant choisi, couleurs aux dessinateurs, fin à la durée voulue', () => {
-    const state = started();
+  it('démarre la manche 1 : communicant choisi, image tirée, couleurs encore à répartir, chronomètre à l’arrêt', () => {
+    const state = assigning();
     const round = state.round!;
-    expect(state.status).toBe('drawing');
+    expect(state.status).toBe('assigning');
     expect(round.communicatorId).toBe('p1');
-    expect(Object.keys(round.colors).sort()).toEqual(['p2', 'p3', 'p4']);
-    expect(new Set(Object.values(round.colors).flat()).size).toBe(colorsOf(imageById(round.imageId)!).length);
-    expect(round.endsAt - round.startedAt).toBe(300_000);
+    expect(round.drawerIds).toEqual(['p2', 'p3', 'p4']);
+    expect(round.colors).toEqual({});
+    expect(round.startedAt).toBeNull();
+    expect(round.endsAt).toBeNull();
     expect(state.usedImageIds).toEqual([round.imageId]);
+  });
+});
+
+describe('attribution des couleurs par le communicant', () => {
+  it('lance le dessin et le chronomètre à la validation du communicant', () => {
+    const state = assigning();
+    const round = state.round!;
+    const valid = assignColors(colorsOf(imageById(round.imageId)!), ['p2', 'p3', 'p4']);
+    const result = assignAndStart(state, { by: 'communicant', playerId: 'p1', assignment: valid, now: T0 + 5000 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.result.status).toBe('drawing');
+    expect(result.result.round!.colors).toEqual(valid);
+    expect(result.result.round!.startedAt).toBe(T0 + 5000);
+    expect(result.result.round!.endsAt).toBe(T0 + 5000 + 300_000);
+  });
+
+  it('est réservée au communicant (et, en secours, à l’animateur avec la répartition automatique)', () => {
+    const state = assigning();
+    const round = state.round!;
+    const valid = assignColors(colorsOf(imageById(round.imageId)!), round.drawerIds);
+    expect(assignAndStart(state, { by: 'communicant', playerId: 'p2', assignment: valid, now: T0 })).toEqual({ ok: false, code: 'not_communicator' });
+    expect(assignAndStart(state, { by: 'communicant', assignment: valid, now: T0 })).toEqual({ ok: false, code: 'not_communicator' });
+    const forced = assignAndStart(state, { by: 'host', now: T0 + 7000 });
+    expect(forced.ok && forced.result.round!.colors).toEqual(valid);
+  });
+
+  it('refuse une répartition incomplète, en double, étrangère à l’image ou avec un dessinateur sans couleur', () => {
+    const state = assigning();
+    const round = state.round!;
+    const colors = colorsOf(imageById(round.imageId)!);
+    const bad: Record<string, string[]>[] = [
+      { p2: [colors[0]!], p3: [colors[1]!] },
+      { p2: [colors[0]!], p3: [colors[0]!], p4: [colors[1]!, colors[2]!] },
+      { p2: [colors[0]!, colors[1]!, colors[2]!], p3: [], p4: [] },
+      { p2: [colors[0]!], p3: [colors[1]!], p4: ['orange'] },
+      { p2: [colors[0]!], p3: [colors[1]!], p4: [colors[2]!], p1: [colors[2]!] },
+    ];
+    for (const assignment of bad) {
+      expect(checkAssignment(round, assignment as never), JSON.stringify(assignment)).toBe('bad_assignment');
+      expect(assignAndStart(state, { by: 'communicant', playerId: 'p1', assignment: assignment as never, now: T0 })).toEqual({ ok: false, code: 'bad_assignment' });
+    }
+  });
+
+  it('ne se fait qu’une fois, au bon moment', () => {
+    const drawing = started();
+    expect(assignAndStart(drawing, { by: 'host', now: T0 })).toEqual({ ok: false, code: 'not_assigning' });
+    expect(assignAndStart(lobby(), { by: 'host', now: T0 })).toEqual({ ok: false, code: 'not_assigning' });
+  });
+
+  it('ne laisse dessiner, ni terminer la manche, tant que les couleurs ne sont pas réparties', () => {
+    const state = assigning();
+    expect(saveStrokes(state, { playerId: 'p2', strokes: [], now: T0 + 2000 })).toEqual({ ok: false, code: 'not_drawing' });
+    expect(finishRound(state, { by: 'host', now: T0 + 2000 })).toEqual({ ok: false, code: 'not_drawing' });
+  });
+
+  it('n’expose l’image qu’au communicant et à l’animateur pendant la répartition', () => {
+    const state = assigning();
+    const imageId = state.round!.imageId;
+    expect(viewFor(state, { kind: 'player', playerId: 'p1' }).round?.imageId).toBe(imageId);
+    expect(viewFor(state, { kind: 'host' }).round?.imageId).toBe(imageId);
+    for (const id of ['p2', 'p3', 'p4']) {
+      const view = viewFor(state, { kind: 'player', playerId: id });
+      expect(view.me.role).toBe('drawer');
+      expect(view.me.colors).toBeUndefined();
+      expect(JSON.stringify(view)).not.toContain(imageId);
+    }
   });
 });
 
@@ -160,14 +242,14 @@ describe('dessin et fin de manche', () => {
     const state = started();
     const color = state.round!.colors.p2![0]!;
     const strokes = [{ color, w: 0.01, pts: [[0.1, 0.1]] }];
-    const endsAt = state.round!.endsAt;
+    const endsAt = state.round!.endsAt!;
     expect(saveStrokes(state, { playerId: 'p2', strokes, now: endsAt + GRACE_MS - 1 }).ok).toBe(true);
     expect(saveStrokes(state, { playerId: 'p2', strokes, now: endsAt + GRACE_MS + 1 })).toEqual({ ok: false, code: 'too_late' });
   });
 
   it('passe à la révélation : à la demande de l’animateur, quand tous ont envoyé, ou à la fin du temps', () => {
     const state = started();
-    const endsAt = state.round!.endsAt;
+    const endsAt = state.round!.endsAt!;
     expect(finishRound(state, { by: 'all', now: T0 + 2000 })).toEqual({ ok: false, code: 'too_early' });
     expect(finishRound(state, { by: 'time', now: endsAt })).toEqual({ ok: false, code: 'too_early' });
     expect(finishRound(state, { by: 'time', now: endsAt + GRACE_MS }).ok).toBe(true);
@@ -198,8 +280,10 @@ describe('rotation et fin de partie', () => {
       const next = nextRound(revealed.result, { now: T0 + 20_000 + i, rng });
       if (!next.ok) throw new Error(next.code);
       state = next.result;
+      expect(state.status).toBe('assigning');
       seen.push(state.round!.communicatorId);
       images.push(state.round!.imageId);
+      state = draw(state, T0 + 21_000 + i);
     }
     expect(seen).toEqual(['p3', 'p4', 'p1', 'p2']);
     expect(new Set(images).size).toBe(4);
@@ -215,7 +299,7 @@ describe('rotation et fin de partie', () => {
       if (!revealed.ok) throw new Error(revealed.code);
       const next = nextRound(revealed.result, { now: T0 + 9500, rng });
       if (!next.ok) throw new Error(next.code);
-      state = next.result;
+      state = next.result.status === 'assigning' ? draw(next.result, T0 + 9600) : next.result;
     }
     expect(state.status).toBe('game_over');
     expect(state.history.map((entry) => entry.communicatorId)).toEqual(['p1', 'p2']);
@@ -227,5 +311,57 @@ describe('rotation et fin de partie', () => {
     const result = endGame(lobby(), T0 + 5);
     expect(result.ok && result.result.status).toBe('game_over');
     expect(playerList(lobby()).map((player) => player.nickname)).toEqual(['Alice', 'Bruno', 'Chloé', 'Dylan']);
+  });
+});
+
+describe('indicateurs d’observation (KPI)', () => {
+  it('mesure le temps de répartition et les modifications du communicant', () => {
+    const state = assigning(); // image affichée à T0 + 1000
+    const round = state.round!;
+    const assignment = assignColors(colorsOf(imageById(round.imageId)!), round.drawerIds);
+    const result = assignAndStart(state, { by: 'communicant', playerId: 'p1', assignment, reassignments: 3, now: T0 + 13_000 });
+    if (!result.ok) throw new Error(result.code);
+    const kpis = roundKpis(result.result).p1!;
+    expect(kpis).toMatchObject({ role: 'communicant', assignMs: 12_000, reassignments: 3, drawingMs: null });
+  });
+
+  it('calcule les indicateurs d’un dessinateur : traits, retours en arrière, temps actif, envoi final', () => {
+    let state = started(); // dessin commencé à T0 + 1000
+    const color = state.round!.colors.p2![0]!;
+    const strokes = [
+      { color, w: 0.01, pts: [[0.1, 0.5], [0.9, 0.5]] },
+      { color, w: 0.01, pts: [[0.5, 0.1], [0.5, 0.9]] },
+    ];
+    const stats = { strokesDrawn: 5, undos: 2, clears: 1, activeMs: 60_000, firstStrokeMs: 4000, longestPauseMs: 20_000, inconnu: 'ignoré' };
+    const saved = saveStrokes(state, { playerId: 'p2', strokes, stats, final: true, now: T0 + 1000 + 120_000 });
+    if (!saved.ok) throw new Error(saved.code);
+    state = saved.result;
+    // Un second envoi final ne change pas l'instant d'envoi.
+    const again = saveStrokes(state, { playerId: 'p2', strokes, stats, final: true, now: T0 + 1000 + 200_000 });
+    if (!again.ok) throw new Error(again.code);
+    const done = finishRound(again.result, { by: 'host', now: T0 + 1000 + 250_000 });
+    if (!done.ok) throw new Error(done.code);
+    const kpis = roundKpis(done.result);
+    const drawer = kpis.p2!;
+    if (drawer.role !== 'drawer') throw new Error('rôle inattendu');
+    expect(drawer.fromStrokes.strokes).toBe(2);
+    expect(drawer.reported).toEqual({ strokesDrawn: 5, undos: 2, clears: 1, activeMs: 60_000, firstStrokeMs: 4000, longestPauseMs: 20_000 });
+    expect(drawer.submittedAfterMs).toBe(120_000);
+    expect(drawer.activeShare).toBe(0.5);
+    expect(drawer.revisionShare).toBe(0.6);
+    const silent = kpis.p3!;
+    if (silent.role !== 'drawer') throw new Error('rôle inattendu');
+    expect(silent.fromStrokes.strokes).toBe(0);
+    expect(silent.submittedAfterMs).toBeNull();
+    expect(silent.revisionShare).toBeNull();
+    expect(kpis.p1).toMatchObject({ role: 'communicant', drawingMs: 250_000 });
+  });
+
+  it('ne livre les indicateurs qu’à l’animateur', () => {
+    const state = started();
+    expect(viewFor(state, { kind: 'host' }).kpis).toBeDefined();
+    expect(viewFor(state, { kind: 'player', playerId: 'p1' }).kpis).toBeUndefined();
+    expect(viewFor(state, { kind: 'player', playerId: 'p2' }).kpis).toBeUndefined();
+    expect(viewFor(state, { kind: 'none' }).kpis).toBeUndefined();
   });
 });

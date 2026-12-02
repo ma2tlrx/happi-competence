@@ -7,13 +7,16 @@
  * révélation). L'animateur choisit le premier communicant ; ensuite le rôle tourne à chaque manche, dans
  * l'ordre d'arrivée des joueurs.
  *
- * Phases : lobby → drawing → reveal → (drawing → reveal)… → game_over.
+ * Phases : lobby → assigning → drawing → reveal → (assigning → drawing → reveal)… → game_over.
+ * En « assigning », le communicant (qui voit l'image) répartit les couleurs entre les dessinateurs ; le chronomètre
+ * ne démarre qu'à sa validation.
  *
  * Ce jeu est un support d'observation et de débriefing : il ne calcule aucun score de ressemblance.
  */
 import { fail, ok, type EngineResult } from '../result';
 import { IMAGES, colorsOf, imageById, type Difficulty, type DrawImage } from './images';
 import { DRAW_COLOR_KEYS, type DrawColor } from './palette';
+import { sanitizeClientStats, strokeKpis, type ClientStats, type DrawerKpis, type PlayerKpis } from './stats';
 import { sanitizeStrokes, type Stroke } from './strokes';
 
 export type QuestionMode = 'libre' | 'communicant' | 'oui_non';
@@ -57,7 +60,7 @@ export type DrawConfig = {
   rounds: number;
 };
 
-export type DrawStatus = 'lobby' | 'drawing' | 'reveal' | 'game_over';
+export type DrawStatus = 'lobby' | 'assigning' | 'drawing' | 'reveal' | 'game_over';
 
 export type DrawPlayer = {
   id: string;
@@ -75,13 +78,24 @@ export type DrawRound = {
   number: number;
   imageId: string;
   communicatorId: string;
-  /** Couleurs de chaque dessinateur (au moins une). */
+  /** Les dessinateurs de la manche (tous les joueurs sauf le communicant). */
+  drawerIds: string[];
+  /** Couleurs de chaque dessinateur (au moins une), vides tant que le communicant n'a pas validé. */
   colors: Record<string, DrawColor[]>;
-  startedAt: number;
-  endsAt: number;
+  /** Début et fin du dessin : nuls tant que les couleurs ne sont pas réparties. */
+  startedAt: number | null;
+  endsAt: number | null;
+  /** Création de la manche (image affichée au communicant) : sert à mesurer le temps de répartition. */
+  createdAt: number;
   strokes: Record<string, Stroke[]>;
   /** Dessinateurs qui ont envoyé leur dessin final. */
   submitted: string[];
+  /** Instant (serveur) de l'envoi final de chaque dessinateur. */
+  submittedAt: Record<string, number>;
+  /** Indicateurs déclarés par l'écran de chaque dessinateur (nettoyés). */
+  clientStats: Record<string, ClientStats>;
+  /** Répartition des couleurs : durée et modifications côté communicant. */
+  assignment?: { assignMs: number; reassignments: number };
   finishedAt?: number;
   finishedBy?: 'time' | 'host' | 'all';
 };
@@ -106,7 +120,8 @@ export type DrawState = {
 export type DrawRefusal =
   | 'bad_config' | 'not_lobby' | 'full' | 'nickname_taken' | 'nickname_invalid'
   | 'not_enough_players' | 'unknown_player' | 'not_drawing' | 'not_reveal' | 'not_a_drawer'
-  | 'too_late' | 'too_early' | 'no_image' | 'game_over';
+  | 'too_late' | 'too_early' | 'no_image' | 'game_over'
+  | 'not_assigning' | 'not_communicator' | 'bad_assignment';
 
 export function validateConfig(raw: Partial<DrawConfig>): EngineResult<DrawConfig, 'bad_config'> {
   const maxPlayers = Number(raw.maxPlayers);
@@ -197,13 +212,17 @@ function beginRound(state: DrawState, number: number, communicatorId: string, no
     number,
     imageId: image.id,
     communicatorId,
-    colors: assignColors(colorsOf(image), drawerIds),
-    startedAt: now,
-    endsAt: now + state.config.durationSec * 1000,
+    drawerIds,
+    colors: {},
+    startedAt: null,
+    endsAt: null,
+    createdAt: now,
     strokes: {},
     submitted: [],
+    submittedAt: {},
+    clientStats: {},
   };
-  return ok({ ...state, status: 'drawing', round, usedImageIds: [...state.usedImageIds, image.id] });
+  return ok({ ...state, status: 'assigning', round, usedImageIds: [...state.usedImageIds, image.id] });
 }
 
 /** Lance la première manche : l'animateur choisit le communicant. */
@@ -222,24 +241,71 @@ export function nextCommunicator(state: DrawState, currentId: string): string {
 }
 
 /**
+ * Vérifie une répartition des couleurs : chaque dessinateur de la manche reçoit au moins une couleur, chaque
+ * couleur de l'image est donnée à un seul dessinateur, et aucune couleur étrangère à l'image n'est utilisée.
+ */
+export function checkAssignment(round: DrawRound, assignment: Record<string, readonly DrawColor[]>): DrawRefusal | null {
+  const image = imageById(round.imageId);
+  if (!image) return 'no_image';
+  const imageColors = colorsOf(image);
+  const ids = Object.keys(assignment);
+  if (ids.length !== round.drawerIds.length || !ids.every((id) => round.drawerIds.includes(id))) return 'bad_assignment';
+  const given = ids.flatMap((id) => assignment[id] ?? []);
+  if (ids.some((id) => (assignment[id] ?? []).length === 0)) return 'bad_assignment';
+  if (given.length !== imageColors.length || new Set(given).size !== given.length) return 'bad_assignment';
+  if (!given.every((color) => imageColors.includes(color))) return 'bad_assignment';
+  return null;
+}
+
+/**
+ * Le communicant attribue les couleurs aux dessinateurs et lance le dessin : le chronomètre démarre ici.
+ * Avec `by: 'host'` (secours si le communicant est absent), l'animateur applique la répartition automatique.
+ */
+export function assignAndStart(
+  state: DrawState,
+  input: { by: 'communicant' | 'host'; playerId?: string; assignment?: Record<string, readonly DrawColor[]>; reassignments?: number; now: number },
+): EngineResult<DrawState, DrawRefusal> {
+  const round = state.round;
+  if (state.status !== 'assigning' || !round) return fail('not_assigning');
+  const image = imageById(round.imageId);
+  if (!image) return fail('no_image');
+  let assignment: Record<string, readonly DrawColor[]>;
+  if (input.by === 'communicant') {
+    if (!input.playerId || input.playerId !== round.communicatorId) return fail('not_communicator');
+    assignment = input.assignment ?? {};
+  } else {
+    assignment = assignColors(colorsOf(image), round.drawerIds);
+  }
+  const problem = checkAssignment(round, assignment);
+  if (problem) return fail(problem);
+  const colors: Record<string, DrawColor[]> = {};
+  round.drawerIds.forEach((id) => { colors[id] = [...assignment[id]!]; });
+  const reassignments = Math.min(500, Math.max(0, Math.round(Number(input.reassignments) || 0)));
+  const assigned = { assignMs: Math.max(0, input.now - round.createdAt), reassignments };
+  return ok({ ...state, status: 'drawing', round: { ...round, colors, assignment: assigned, startedAt: input.now, endsAt: input.now + state.config.durationSec * 1000 } });
+}
+
+/**
  * Enregistre les traits d'un dessinateur (sauvegarde régulière, puis envoi final avec `final: true`).
  * Les traits remplacent les précédents du même joueur. Refusé après la fin du temps + délai de grâce.
  */
-export function saveStrokes(state: DrawState, input: { playerId: string; strokes: unknown; final?: boolean; now: number }): EngineResult<DrawState, DrawRefusal> {
+export function saveStrokes(state: DrawState, input: { playerId: string; strokes: unknown; stats?: unknown; final?: boolean; now: number }): EngineResult<DrawState, DrawRefusal> {
   const round = state.round;
   if (state.status !== 'drawing' || !round) return fail('not_drawing');
   const colors = round.colors[input.playerId];
   if (!state.players[input.playerId]) return fail('unknown_player');
   if (!colors) return fail('not_a_drawer');
-  if (input.now > round.endsAt + GRACE_MS) return fail('too_late');
+  if (round.endsAt === null || input.now > round.endsAt + GRACE_MS) return fail('too_late');
   const strokes = sanitizeStrokes(input.strokes, colors);
   const submitted = input.final && !round.submitted.includes(input.playerId) ? [...round.submitted, input.playerId] : round.submitted;
-  return ok({ ...state, round: { ...round, strokes: { ...round.strokes, [input.playerId]: strokes }, submitted } });
+  const submittedAt = input.final && round.submittedAt[input.playerId] === undefined ? { ...round.submittedAt, [input.playerId]: input.now } : round.submittedAt;
+  const clientStats = input.stats === undefined ? round.clientStats : { ...round.clientStats, [input.playerId]: sanitizeClientStats(input.stats) };
+  return ok({ ...state, round: { ...round, strokes: { ...round.strokes, [input.playerId]: strokes }, submitted, submittedAt, clientStats } });
 }
 
 /** Temps écoulé ? (avec le délai de grâce, pour laisser arriver les derniers envois). */
-export const isTimeUp = (state: DrawState, now: number): boolean => Boolean(state.round) && now >= state.round!.endsAt;
-export const isGraceOver = (state: DrawState, now: number): boolean => Boolean(state.round) && now >= state.round!.endsAt + GRACE_MS;
+export const isTimeUp = (state: DrawState, now: number): boolean => state.round?.endsAt != null && now >= state.round.endsAt;
+export const isGraceOver = (state: DrawState, now: number): boolean => state.round?.endsAt != null && now >= state.round.endsAt + GRACE_MS;
 
 /**
  * Passe à la révélation : à la demande de l'animateur (à tout moment), quand tous les dessinateurs ont
@@ -270,6 +336,39 @@ export function endGame(state: DrawState, now: number): EngineResult<DrawState, 
   return ok({ ...state, status: 'game_over', history, finishedAt: now });
 }
 
+/** Indicateurs de la manche en cours (ou terminée), par joueur : à l'usage de l'animateur et du débriefing. */
+export function roundKpis(state: DrawState): Record<string, PlayerKpis> {
+  const round = state.round;
+  const result: Record<string, PlayerKpis> = {};
+  if (!round) return result;
+  const drawingMs = round.startedAt !== null && round.finishedAt !== undefined ? round.finishedAt - round.startedAt : null;
+  result[round.communicatorId] = {
+    role: 'communicant',
+    assignMs: round.assignment?.assignMs ?? null,
+    reassignments: round.assignment?.reassignments ?? 0,
+    drawingMs,
+  };
+  for (const id of round.drawerIds) {
+    const reported = round.clientStats[id] ?? { strokesDrawn: 0, undos: 0, clears: 0, activeMs: 0, firstStrokeMs: null, longestPauseMs: 0 };
+    const kept = strokeKpis(round.strokes[id] ?? []);
+    const submittedAt = round.submittedAt[id];
+    const submittedAfterMs = submittedAt !== undefined && round.startedAt !== null ? Math.max(0, submittedAt - round.startedAt) : null;
+    const elapsed = submittedAfterMs ?? drawingMs;
+    const drawn = Math.max(reported.strokesDrawn, kept.strokes);
+    const kpis: DrawerKpis = {
+      role: 'drawer',
+      colors: round.colors[id] ?? [],
+      fromStrokes: kept,
+      reported,
+      submittedAfterMs,
+      activeShare: elapsed && elapsed > 0 ? Math.min(1, Math.round((reported.activeMs / elapsed) * 100) / 100) : null,
+      revisionShare: drawn > 0 ? Math.round(((drawn - kept.strokes) / drawn) * 100) / 100 : null,
+    };
+    result[id] = kpis;
+  }
+  return result;
+}
+
 // ── Vues publiques : ce que chaque écran a le droit de savoir ──────────────────────────────────
 
 export type DrawRole = 'host' | 'communicant' | 'drawer' | 'none';
@@ -284,9 +383,11 @@ export type DrawView = {
   round?: {
     number: number;
     total: number;
-    startedAt: number;
-    endsAt: number;
+    /** Nuls tant que le communicant n'a pas réparti les couleurs. */
+    startedAt: number | null;
+    endsAt: number | null;
     communicatorId: string;
+    drawerIds: string[];
     /** Image de référence : au communicant, à l'animateur et, après la fin de la manche, à tous. Jamais aux dessinateurs avant. */
     imageId?: string;
     /** Couleur de chaque dessinateur (publique : sert à la légende de la révélation). */
@@ -296,6 +397,8 @@ export type DrawView = {
     finishedBy?: 'time' | 'host' | 'all';
   };
   history: DrawState['history'];
+  /** Indicateurs d'observation : animateur seulement. */
+  kpis?: Record<string, PlayerKpis>;
 };
 
 /** Vue de l'écran de `viewer` : 'host' pour l'animateur, sinon l'identifiant du joueur. */
@@ -303,7 +406,7 @@ export function viewFor(state: DrawState, viewer: { kind: 'host' } | { kind: 'pl
   const round = state.round;
   const playerId = viewer.kind === 'player' ? viewer.playerId : undefined;
   const isCommunicant = Boolean(round && playerId && round.communicatorId === playerId);
-  const isDrawer = Boolean(round && playerId && round.colors[playerId]);
+  const isDrawer = Boolean(round && playerId && round.drawerIds.includes(playerId));
   const revealed = state.status === 'reveal' || state.status === 'game_over';
   const role: DrawRole = viewer.kind === 'host' ? 'host' : isCommunicant ? 'communicant' : isDrawer ? 'drawer' : 'none';
   const seesImage = revealed || viewer.kind === 'host' || isCommunicant;
@@ -326,6 +429,7 @@ export function viewFor(state: DrawState, viewer: { kind: 'host' } | { kind: 'pl
           startedAt: round.startedAt,
           endsAt: round.endsAt,
           communicatorId: round.communicatorId,
+          drawerIds: round.drawerIds,
           imageId: seesImage ? round.imageId : undefined,
           colors: round.colors,
           strokes: revealed ? round.strokes : undefined,
@@ -333,6 +437,7 @@ export function viewFor(state: DrawState, viewer: { kind: 'host' } | { kind: 'pl
         }
       : undefined,
     history: state.history,
+    kpis: viewer.kind === 'host' ? roundKpis(state) : undefined,
   };
 }
 
