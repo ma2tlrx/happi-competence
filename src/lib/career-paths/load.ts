@@ -65,7 +65,7 @@ export async function loadCareerPaths(supabase: ServerClient, participantId: str
           .order('id')
           .range(from, to),
       ),
-      supabase.from('participant_intakes').select('sectors').eq('participant_id', participantId).maybeSingle(),
+      supabase.from('participant_intakes').select('sectors, study_level, experience, two_year_plan').eq('participant_id', participantId).maybeSingle(),
       loadReference(supabase),
     ]);
     // Une erreur de lecture ne doit pas être figée dans un bilan immuable : la section est alors omise.
@@ -89,6 +89,7 @@ export async function loadCareerPaths(supabase: ServerClient, participantId: str
       mappings,
       reference,
       declaredSectors: intakeResult.data?.sectors ?? [],
+      profile: intakeResult.data ? { studyLevel: intakeResult.data.study_level, experience: intakeResult.data.experience, twoYearPlan: intakeResult.data.two_year_plan } : null,
       source: sourceRow ? `${sourceRow.name} (${sourceRow.publisher}), ${sourceRow.version}` : 'ROME 4.0 (France Travail)',
     });
   } catch (error) {

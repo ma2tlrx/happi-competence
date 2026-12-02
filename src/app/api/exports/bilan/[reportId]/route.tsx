@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { ReportDocument } from '@/lib/pdf/report/report-document';
+import { SynthesisDocument } from '@/lib/pdf/report/synthesis-document';
 import { getReport, latestValidatedEasyRead } from '@/lib/report/load';
 import { createClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/utils';
@@ -26,23 +27,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const supabase = await createClient();
   const report = await getReport(supabase, reportId);
   if (!report) return NextResponse.json({ error: 'Bilan introuvable.' }, { status: 404 });
+  // Synthèse de 5 pages par défaut ; « ?format=complet » : document détaillé d'origine (avec la version facile à lire).
+  const complete = request.nextUrl.searchParams.get('format') === 'complet';
+  const meta = { version: report.version, status: report.status, finalizedAt: report.finalizedAt, contentSource: report.contentSource };
   // Version facile à lire : seulement validée, et seulement pour un bilan validé.
-  const easyRead = report.status === 'final' ? await latestValidatedEasyRead(supabase, report.id) : null;
+  const easyRead = complete && report.status === 'final' ? await latestValidatedEasyRead(supabase, report.id) : null;
 
   const buffer = await renderToBuffer(
-    <ReportDocument
-      data={report.data}
-      content={report.content}
-      options={report.options}
-      meta={{ version: report.version, status: report.status, finalizedAt: report.finalizedAt, contentSource: report.contentSource }}
-      easyRead={easyRead?.content ? { content: easyRead.content, contentSource: easyRead.contentSource, validatedAt: easyRead.validatedAt } : null}
-    />,
+    complete ? (
+      <ReportDocument
+        data={report.data}
+        content={report.content}
+        options={report.options}
+        meta={meta}
+        easyRead={easyRead?.content ? { content: easyRead.content, contentSource: easyRead.contentSource, validatedAt: easyRead.validatedAt } : null}
+      />
+    ) : (
+      <SynthesisDocument data={report.data} content={report.content} options={report.options} meta={meta} />
+    ),
   );
   await supabase.rpc('log_event', {
     p_action: 'export.report_pdf',
     p_entity_type: 'participant',
     p_entity_id: report.participantId,
-    p_metadata: { report_id: report.id, version: report.version },
+    p_metadata: { report_id: report.id, version: report.version, format: complete ? 'complet' : 'synthese' },
   });
   const slug = `${report.data.participant.firstName}-${report.data.participant.lastName}`
     .normalize('NFD')
@@ -53,7 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="bilan-happi-${slug}-v${report.version}.pdf"`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="bilan-happi-${slug}-v${report.version}${complete ? '-complet' : ''}.pdf"`,
       'Cache-Control': 'private, no-store',
     },
   });

@@ -157,6 +157,6 @@ describe('contrôle du texte', () => {
       behaviour: { summary: '', themes: [{ theme: 'echec' as const, text: 'Persévère.', sessions: [3] }] },
     };
     const issues = checkContent(content, data).map((issue) => issue.path);
-    expect(issues).toEqual(expect.arrayContaining(['conclusion', 'skills.1.code', 'behaviour.themes.0.sessions']));
+    expect(issues).toEqual(expect.arrayContaining(['conclusion', `skills.${base.skills.length}.code`, 'behaviour.themes.0.sessions']));
   });
 });

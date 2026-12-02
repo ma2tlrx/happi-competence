@@ -1,6 +1,7 @@
-import { BEHAVIOUR_THEMES, PRIORITIES, type ReportOptions } from './content';
+import { PRIORITIES, type ReportOptions } from './content';
 import type { ReportData } from './model';
 import { redactPersonalData } from './redact';
+import { selfGap } from './skill-explanations';
 
 /**
  * Consignes de rédaction. Stables d'un bilan à l'autre (mises en cache par l'API).
@@ -24,20 +25,22 @@ Règles impératives :
 - Si les données sont insuffisantes pour une partie, dis-le simplement dans cette partie et dans dataWarnings plutôt que de combler.
 - Les observations complémentaires du formateur, si elles existent, sont des observations humaines : tu peux t'en servir en le précisant.
 
-Style : français clair, professionnel, chaleureux et sobre, compréhensible par quelqu'un qui ne connaît pas HAPPI. Adresse-toi au participant en le vouvoyant (« vous »), sans prénom. Phrases courtes, pas de jargon, pas de superlatifs creux.
+Style : français simple, chaleureux et sobre, compréhensible par une personne sans diplôme et par un conseiller qui ne connaît pas HAPPI. Vouvoiement (« vous »), sans prénom. Phrases courtes, pas de jargon, pas de superlatifs creux.
 
-Contenu attendu :
-- introduction : ce qu'est HAPPI, pourquoi la personne a vécu ces activités, comment le jeu fait apparaître des compétences, ce que contient le bilan et comment le lire (des repères situés, pas une vérité absolue).
-- profile.summary et profile.traits : synthèse du profil et caractéristiques observées, chacune rattachée à des sessions.
-- frameworks : une lecture par référentiel ayant au moins une compétence observée. Si le profil est homogène, ne force pas de point fort : dis que les niveaux sont proches.
-- behaviour : n'utilise que les thèmes réellement documentés par les commentaires ou les niveaux des compétences correspondantes, avec les numéros des sessions évaluées concernées. Aucun thème vaut mieux qu'un thème inventé. Thèmes possibles : ${Object.entries(BEHAVIOUR_THEMES)
-  .map(([code, label]) => `${code} (${label})`)
-  .join(', ')}.
-- skills : une fiche par compétence observée, toutes les compétences observées, aucune autre. « professional » : situations de formation, de travail ou de vie collective où la compétence sert.
-- recommendations : 3 à 6 pistes concrètes et réalistes, chacune liée à une compétence du dossier, avec une action, un exercice ou une mise en situation (si possible avec les activités HAPPI listées), ce que cela travaille et un objectif observable. Priorités : ${Object.entries(PRIORITIES)
+Le bilan est une SYNTHÈSE de cinq pages au maximum : chaque texte doit être court. Les explications de chaque compétence, les niveaux et la comparaison avec l'auto-évaluation sont affichés automatiquement à côté de ton texte : ne les recopie pas, interprète-les.
+
+Contenu attendu (longueurs maximales en caractères, espaces compris) :
+- profile.summary (800) : l'essentiel du parcours en un paragraphe : ce qui ressort le plus, et comment les observations des formateurs se situent par rapport à l'auto-évaluation (la personne s'est-elle plutôt sous-estimée, surestimée, ou vue juste ?).
+- introduction (400) : une ou deux phrases pour situer le bilan.
+- profile.traits : au plus 3 caractéristiques observées (150 chacune), rattachées à des sessions.
+- frameworks (400 chacun) : une lecture par référentiel ayant au moins une compétence observée, centrée sur l'écart entre auto-évaluation et observation quand l'auto-évaluation existe (champ "ecart_avec_auto_evaluation" des compétences). Si le profil est homogène, dis que les niveaux sont proches.
+- behaviour : summary vide ("") et themes vide ([]) : cette partie n'est plus présentée.
+- skills : une fiche seulement pour les compétences des points d'appui calculés, des pistes calculées, et celles où l'écart avec l'auto-évaluation est le plus net : 8 fiches au plus. « observed » (200) : ce qui a été vu, en lien avec l'auto-évaluation si utile. Laisse « strengths », « progress » et « professional » vides ("").
+- recommendations : 3 au plus, chacune liée à une compétence observée : « action » (180) concrète et réaliste, si possible avec les activités HAPPI listées ; « goal » (150) observable ; « why », « exercise » et « worksOn » courts (120) ou vides. Priorités : ${Object.entries(PRIORITIES)
   .map(([code, label]) => `${code} = ${label}`)
   .join(' ; ')}.
-- conclusion, closing (une phrase de valorisation propre à HAPPI), limits (limites propres à ce bilan), dataWarnings.`;
+- conclusion (500) : un ou deux courts paragraphes. closing (180) : une phrase de valorisation propre à HAPPI. limits (280) : limites propres à ce bilan. dataWarnings : au plus 3 points (150 chacun).
+- Les pistes métiers sont calculées à part, sans toi : n'en propose aucune et ne cite aucun métier.`;
 
 /**
  * Dossier transmis à l'IA : aucune donnée d'identité (ni nom, ni structure, ni formateur).
@@ -80,6 +83,8 @@ export function buildDossier(data: ReportData, options: ReportOptions) {
         description_du_niveau: skill.levelDescriptor,
         evolution: skill.trend,
         auto_evaluation: skill.self?.label ?? null,
+        // Niveau observé face à l'auto-évaluation (même échelle) : above, close, below, no_self ou not_observed.
+        ecart_avec_auto_evaluation: selfGap(skill),
         observations: skill.observations.map((observation) => ({
           session: observation.session,
           niveau: observation.levelLabel,

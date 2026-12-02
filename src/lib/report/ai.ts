@@ -77,7 +77,7 @@ export async function generateReportContent(
     try {
       response = await api.beta.messages.parse({
         model: provider.model,
-        max_tokens: 16000,
+        max_tokens: 8000,
         ...fallback,
         system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
         output_config: { effort: 'medium', format: betaZodOutputFormat(reportContentSchema) },

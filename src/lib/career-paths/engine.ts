@@ -11,11 +11,14 @@
  *    attentes sont le mieux couvertes, puis famille de métiers la plus large (nombre d'appellations).
  *    Un domaine professionnel est jugé sur la moyenne de toutes ses fiches (une fiche sans ancrage compte 0),
  *    puis illustré par sa fiche la plus proche.
+ * 3 bis. Parcours déclaré (niveau d'études, expérience, projet) : les métiers hors de portée sont écartés
+ *    et les exemples les plus accessibles viennent d'abord (règles : access.ts).
  * 4. Trois pistes, dans trois domaines professionnels différents (et si possible trois grands
  *    domaines) : jusqu'à deux dans les secteurs déclarés par la personne, puis au moins une ouverture
  *    hors de ces secteurs ; sans secteur déclaré, trois pistes d'après les seuls points d'appui.
  */
 import { CAREER_PATHS_COUNT, CAREER_PATHS_ENGINE_VERSION, type CareerPath, type CareerPathAnchor, type CareerPathBasis, type CareerPaths, type CareerPathsUnavailable } from './model';
+import { accessRule, type AccessProfile } from './access';
 import { isSectorCode, SECTOR_ROME_PREFIXES } from './sectors';
 
 export type LinkType = 'equivalent' | 'close' | 'partial';
@@ -45,6 +48,8 @@ export type CareerPathsInputs = {
   reference: RomeReference | null;
   /** Codes des secteurs déclarés au questionnaire d'accueil. */
   declaredSectors: string[];
+  /** Parcours déclaré (niveau d'études, expérience, projet) : écarte les métiers irréalistes. Absent : aucun filtre. */
+  profile?: AccessProfile | null;
   source: string;
 };
 
@@ -55,10 +60,16 @@ function unavailable(base: Omit<CareerPaths, 'status' | 'reason' | 'paths'>, rea
   return { ...base, status: 'unavailable', reason, paths: [] };
 }
 
-function examplesOf(appellations: string[]): string[] {
+function examplesOf(appellations: string[], access: ReturnType<typeof accessRule>): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const raw of appellations) {
+  // Les appellations accessibles seulement, les plus accessibles d'abord (ordre du fichier à égalité).
+  const ordered = appellations
+    .map((label, index) => ({ label, index }))
+    .filter((entry) => access.accessible(entry.label))
+    .sort((a, b) => access.difficulty(a.label) - access.difficulty(b.label) || a.index - b.index)
+    .map((entry) => entry.label);
+  for (const raw of ordered) {
     const label = raw.trim();
     const key = label.toLocaleLowerCase('fr');
     if (!label || seen.has(key)) continue;
@@ -78,10 +89,12 @@ const byRank = (a: Candidate, b: Candidate) =>
 
 export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   const declared = [...new Set(inputs.declaredSectors)].filter(isSectorCode);
+  const access = accessRule(inputs.profile);
   const base = {
     engineVersion: CAREER_PATHS_ENGINE_VERSION,
     source: inputs.source,
     strengths: [] as string[],
+    adapted: access.adapted,
   };
 
   const reference = inputs.reference;
@@ -122,6 +135,10 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   // on recommande un domaine où vos points d'appui comptent souvent, pas un métier de niche isolé.
   const subdomainTotals = new Map<string, { sum: number; count: number }>();
   for (const fiche of reference.fiches) {
+    // Métier hors de portée du parcours déclaré (intitulé principal) : ni compté, ni proposé.
+    const main = fiche.appellations[0];
+    if (main && !access.accessible(main)) continue;
+    if (fiche.appellations.length > 0 && examplesOf(fiche.appellations, access).length === 0) continue;
     const own = [...new Set(fiche.savoirEtre)];
     const matched = own.map((code) => anchors.get(code)).filter((anchor): anchor is Anchor => Boolean(anchor));
     const subdomain = fiche.code.slice(0, 3);
@@ -181,7 +198,7 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
       domain: { code: candidate.domain, label: reference.domains[candidate.domain]! },
       subdomain: { code: candidate.subdomain, label: reference.domains[candidate.subdomain]! },
       ficheCode: candidate.fiche.code,
-      examples: examplesOf(candidate.fiche.appellations),
+      examples: examplesOf(candidate.fiche.appellations, access),
       anchors: anchorsOut,
     };
   });

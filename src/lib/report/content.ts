@@ -101,7 +101,11 @@ export const reportOptionsSchema = z.object({
 });
 export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 
-const LIMITS = { short: 1500, long: 4000 };
+/**
+ * Longueurs maximales : le bilan est une synthèse de cinq pages (voir synthesis-document.tsx).
+ * Un peu de marge au-dessus des consignes de rédaction, le PDF raccourcissant de toute façon proprement.
+ */
+const LIMITS = { short: 260, long: 950, reading: 520, item: 220 };
 // Une note ou un niveau chiffré écrit dans le texte (« 3/5 », « 4 sur 4 », « niveau 2 ») : interdit, les chiffres viennent du moteur.
 export const SCORE_PATTERN = /\b\d(?:[.,]\d+)?\s*(?:\/|sur)\s*\d\b|\bniveau\s+\d\b/i;
 
@@ -121,18 +125,19 @@ export function checkContent(content: ReportContent, data: ReportData): ContentI
     if (value.length > max) issues.push({ path, message: `Texte trop long (${value.length} caractères, ${max} au plus).` });
     if (SCORE_PATTERN.test(value)) issues.push({ path, message: 'Le texte ne doit pas citer de note ni de niveau chiffré : ils sont affichés à partir des résultats.' });
   };
-  text('introduction', content.introduction, LIMITS.long);
+  text('introduction', content.introduction, LIMITS.reading);
   text('profile.summary', content.profile.summary, LIMITS.long);
   content.profile.traits.forEach((trait, index) => text(`profile.traits.${index}`, trait, LIMITS.short));
+  if (content.profile.traits.length > 3) issues.push({ path: 'profile.traits', message: 'Trois caractéristiques au plus.' });
   text('behaviour.summary', content.behaviour.summary, LIMITS.long);
-  text('conclusion', content.conclusion, LIMITS.long);
-  text('closing', content.closing, 400);
-  text('limits', content.limits, LIMITS.long);
+  text('conclusion', content.conclusion, LIMITS.reading + 100);
+  text('closing', content.closing, LIMITS.short);
+  text('limits', content.limits, LIMITS.reading);
 
   const frameworkCodes = new Set(data.frameworks.map((framework) => framework.code));
   content.frameworks.forEach((item, index) => {
     if (!frameworkCodes.has(item.code)) issues.push({ path: `frameworks.${index}.code`, message: `Référentiel inconnu : ${item.code}.` });
-    text(`frameworks.${index}.summary`, item.summary, LIMITS.long);
+    text(`frameworks.${index}.summary`, item.summary, LIMITS.reading);
   });
   content.behaviour.themes.forEach((item, index) => {
     text(`behaviour.themes.${index}.text`, item.text, LIMITS.short);
@@ -149,24 +154,33 @@ export function checkContent(content: ReportContent, data: ReportData): ContentI
     if (seen.has(item.code)) issues.push({ path: `skills.${index}.code`, message: `Fiche en double : ${item.code}.` });
     seen.add(item.code);
     for (const key of ['observed', 'strengths', 'progress', 'professional'] as const) text(`skills.${index}.${key}`, item[key], LIMITS.short);
+    if (index === 8) issues.push({ path: 'skills', message: 'Huit fiches de compétence au plus : la synthèse ne détaille que les plus marquantes.' });
   });
   content.recommendations.forEach((item, index) => {
     if (!skills.has(item.skillCode)) issues.push({ path: `recommendations.${index}.skillCode`, message: `Compétence inconnue : ${item.skillCode}.` });
-    for (const key of ['why', 'action', 'exercise', 'worksOn', 'goal'] as const) text(`recommendations.${index}.${key}`, item[key], LIMITS.short);
+    for (const key of ['why', 'action', 'exercise', 'worksOn', 'goal'] as const) text(`recommendations.${index}.${key}`, item[key], LIMITS.item);
   });
-  content.dataWarnings.forEach((warning, index) => text(`dataWarnings.${index}`, warning, LIMITS.short));
+  if (content.recommendations.length > 3) issues.push({ path: 'recommendations', message: 'Trois recommandations au plus.' });
+  if (content.dataWarnings.length > 3) issues.push({ path: 'dataWarnings', message: 'Trois points d’attention au plus.' });
+  content.dataWarnings.forEach((warning, index) => text(`dataWarnings.${index}`, warning, LIMITS.item));
   return issues;
 }
 
-/** Texte vide, point de départ d'une rédaction manuelle : une fiche par compétence observée. */
+/** Texte vide, point de départ d'une rédaction manuelle : une fiche par compétence mise en avant dans la synthèse. */
 export function emptyContent(data: ReportData): ReportContent {
   return {
     introduction: '',
     profile: { summary: '', traits: [] },
     frameworks: data.frameworks.filter((framework) => framework.observedCount > 0).map((framework) => ({ code: framework.code, summary: '' })),
     behaviour: { summary: '', themes: [] },
+    // Fiches des compétences présentées en page 4 de la synthèse (points d'appui et à développer).
     skills: data.frameworks.flatMap((framework) =>
-      framework.skills.filter((skill) => skill.status !== 'not_observed').map((skill) => ({ code: skill.code, observed: '', strengths: '', progress: '', professional: '' })),
+      framework.highlights.insufficient
+        ? []
+        : [...framework.highlights.strengths.slice(0, 4), ...framework.highlights.toDevelop.slice(0, 4)]
+            .map((code) => framework.skills.find((skill) => skill.code === code))
+            .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill && skill.status !== 'not_observed'))
+            .map((skill) => ({ code: skill.code, observed: '', strengths: '', progress: '', professional: '' })),
     ),
     recommendations: [],
     conclusion: '',

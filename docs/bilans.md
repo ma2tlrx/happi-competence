@@ -103,6 +103,27 @@ Toute modification de ces règles doit incrémenter `REPORT_ENGINE_VERSION`
 
 ## PDF (`src/lib/pdf/report/`)
 
+### Synthèse de 5 pages (document par défaut, `synthesis-document.tsx`)
+
+Demande du propriétaire : un bilan court, utile, de **5 pages au maximum**. C'est le PDF téléchargé par défaut
+(`/api/exports/bilan/[id]`), pour le formateur, le participant et l'organisme.
+
+1. **L'essentiel** : identité, programme, sessions, « En bref » (`profile.summary`) et, par référentiel, combien de compétences
+   observées sont au-dessus, proches ou en dessous de l'auto-évaluation, avec la lecture rédigée (`frameworks[].summary`).
+2. **Compétences transversales** et 3. **Habiletés socio-cognitives** : une ligne par compétence, avec son explication en mots simples
+   (`src/lib/report/skill-explanations.ts`, textes fixes relus, jamais produits par l'IA), l'auto-évaluation, le niveau observé et
+   la comparaison (« Au-dessus », « Proche », « En dessous » : écart d'au moins un niveau, même échelle seulement).
+4. **Points d'appui et à développer** (moteur d'évaluation, avec la fiche rédigée `skills[].observed`) et **trois recommandations**.
+5. **Des métiers à explorer** (pistes ROME adaptées au parcours, voir docs/pistes-metiers.md), conclusion, phrase finale, méthode et limites.
+
+Chaque page a une hauteur fixe, rognée, et chaque texte est raccourci proprement (fin de phrase ou de mot) à la place disponible : le
+document fait toujours exactement 5 pages (test `synthesis-render.test.ts`, y compris avec des textes démesurés). La rédaction par IA
+suit les mêmes longueurs (consignes de `prompt.ts`, contrôle de `checkContent`).
+
+### Version détaillée (`report-document.tsx`, `?format=complet`)
+
+Document d'origine, conservé pour les besoins de dossier ; seul à inclure la version facile à lire validée.
+
 - Rendu par `@react-pdf/renderer`, déjà utilisé par le projet : texte sélectionnable,
   graphiques vectoriels, polices DM Sans et Poppins (licence OFL, `public/fonts/report`).
 - Pas de dépendance ajoutée.

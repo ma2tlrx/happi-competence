@@ -32,7 +32,7 @@ export function FinalReports({ reports, canDownload = true, title = 'Bilans HAPP
                 <Button asChild size="sm" variant="outline">
                   <a href={`/api/exports/bilan/${report.id}`} download>
                     <FileDown aria-hidden />
-                    Télécharger (PDF)
+                    Télécharger la synthèse (PDF)
                   </a>
                 </Button>
               ) : null}

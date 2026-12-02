@@ -117,10 +117,10 @@ describe('pistes métiers : trois pistes, impartiales', () => {
     expect(first!.anchors.find((anchor) => anchor.code === '6D102')).toEqual({ code: '6D102', label: SE_LABELS['6D102'], happiSkills: ["Esprit d'équipe"] });
   });
 
-  it('exemples : appellations officielles, sans doublon, trois au plus', () => {
+  it('exemples : appellations officielles, sans doublon, trois au plus, les plus accessibles d’abord', () => {
     const result = computeCareerPaths(inputs());
     const k1206 = result.paths.find((path) => path.ficheCode === 'K1206')!;
-    expect(k1206.examples).toEqual(['Animateur / Animatrice socioculturel', 'Coordinateur / Coordinatrice de projets', 'Médiateur / Médiatrice']);
+    expect(k1206.examples).toEqual(['Animateur / Animatrice socioculturel', 'Médiateur / Médiatrice', 'Quatrième']);
     const g1203 = computeCareerPaths(inputs({ declaredSectors: ['sport_animation'] })).paths.find((path) => path.ficheCode === 'G1203');
     expect(g1203?.examples).toEqual(['Animateur / Animatrice de loisirs']);
   });
@@ -175,7 +175,7 @@ describe('pistes métiers : trois pistes, impartiales', () => {
 
   it('cite la source et la version du moteur, et liste les points d’appui utilisés', () => {
     const result = computeCareerPaths(inputs());
-    expect(result).toMatchObject({ engineVersion: 'pistes-1.0', source: 'ROME 4.0 (France Travail), version 26M10' });
+    expect(result).toMatchObject({ engineVersion: 'pistes-1.1', source: 'ROME 4.0 (France Travail), version 26M10' });
     expect(result.strengths).toEqual(["Esprit d'équipe", 'Autonomie']);
   });
 });
@@ -187,5 +187,30 @@ describe('correspondance secteurs du questionnaire ↔ ROME', () => {
       else expect(prefixes.length).toBeGreaterThan(0);
       for (const prefix of prefixes) expect(prefix).toMatch(/^[A-N]([0-9]{2})?$/);
     }
+  });
+});
+
+describe('pistes métiers : parcours déclaré', () => {
+  const withLab = (): RomeReference => {
+    const ref = reference();
+    ref.domains.J = 'Santé';
+    ref.domains.J13 = 'Analyses médicales';
+    ref.fiches.push({ code: 'J1302', appellations: ['Chef / Cheffe de laboratoire biologique', 'Biologiste médical'], savoirEtre: ['6D105', '6D108', '6D102'] });
+    return ref;
+  };
+
+  it('sans parcours connu, un métier d’encadrement qualifié peut ressortir, pas un métier d’études longues', () => {
+    const result = computeCareerPaths(inputs({ reference: withLab(), declaredSectors: [] }));
+    expect(result.adapted).toBe(false);
+    expect(result.paths.map((path) => path.ficheCode)).toContain('J1302');
+    expect(result.paths.find((path) => path.ficheCode === 'J1302')?.examples).toEqual(['Chef / Cheffe de laboratoire biologique']);
+  });
+
+  it('sans diplôme, il est écarté au profit de métiers accessibles', () => {
+    const result = computeCareerPaths(inputs({ reference: withLab(), declaredSectors: [], profile: { studyLevel: 'sans_diplome', experience: 'aucune', twoYearPlan: 'emploi' } }));
+    expect(result.adapted).toBe(true);
+    expect(result.paths.map((path) => path.ficheCode)).not.toContain('J1302');
+    expect(result.paths.length).toBeGreaterThan(0);
+    for (const path of result.paths) for (const example of path.examples) expect(example).not.toMatch(/Coordinat|laboratoire|Biolog/);
   });
 });

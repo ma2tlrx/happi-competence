@@ -139,7 +139,12 @@ export function ReportWorkspace({
                       <Button asChild size="sm">
                         <a href={`/api/exports/bilan/${selected.id}`} download>
                           <FileDown aria-hidden />
-                          Télécharger le PDF
+                          Télécharger la synthèse (5 pages)
+                        </a>
+                      </Button>
+                      <Button asChild size="sm" variant="ghost">
+                        <a href={`/api/exports/bilan/${selected.id}?format=complet`} download>
+                          Version détaillée
                         </a>
                       </Button>
                     </>

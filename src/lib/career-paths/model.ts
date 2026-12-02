@@ -8,7 +8,7 @@
  */
 
 /** Version des règles du moteur. À incrémenter si une règle change ; les bilans existants gardent leurs pistes. */
-export const CAREER_PATHS_ENGINE_VERSION = 'pistes-1.0';
+export const CAREER_PATHS_ENGINE_VERSION = 'pistes-1.1';
 
 /** Nombre de pistes présentées (choix du propriétaire : trois, pour rester impartial). */
 export const CAREER_PATHS_COUNT = 3;
@@ -68,4 +68,9 @@ export type CareerPaths = {
   paths: CareerPath[];
   /** Points d'appui (compétences HAPPI) utilisés, pour la transparence. */
   strengths: string[];
+  /**
+   * Pistes restreintes aux métiers accessibles avec le parcours déclaré (niveau d'études, expérience).
+   * Le parcours lui-même n'est jamais conservé dans le bilan. Absent des bilans antérieurs à `pistes-1.1`.
+   */
+  adapted?: boolean;
 };

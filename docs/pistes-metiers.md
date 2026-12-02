@@ -1,7 +1,7 @@
 # Pistes métiers du bilan (recommandations ROME)
 
 Trois pistes de métiers à explorer, calculées **sans IA** et de façon **déterministe** à la création d'un bilan, puis figées avec le reste du bilan
-(`ReportData.careerPaths`, moteur `pistes-1.0`, bilan `bilan-1.1`). Ce sont des **recommandations** : aucun score, rang ni pourcentage n'est
+(`ReportData.careerPaths`, moteur `pistes-1.1`, bilan `bilan-1.1`). Ce sont des **recommandations** : aucun score, rang ni pourcentage n'est
 affiché ni conservé, aucun niveau n'est modifié. Code : `src/lib/career-paths/`.
 
 ## D'où viennent les données
@@ -33,7 +33,16 @@ Chargement du référentiel : `python3 -I scripts/rome/build-reference-sql.py --
    - aucun secteur déclaré (ou « Autre » seul) : trois pistes d'après les seuls points d'appui.
 5. **Jamais de piste au hasard** : sans référentiel, sans correspondance validée, sans point d'appui ou sans ancrage, aucune piste ;
    le brouillon l'explique, le bilan remis omet la section. Moins de trois domaines possibles : moins de trois pistes (le chapeau s'accorde).
-6. Exemples de métiers : trois appellations officielles de la fiche, sans doublon.
+6. Exemples de métiers : trois appellations officielles de la fiche, sans doublon, les plus accessibles d'abord.
+7. **Parcours déclaré** (depuis `pistes-1.1`, `src/lib/career-paths/access.ts`) : le niveau d'études, l'expérience et le projet à
+   deux ans du questionnaire d'accueil écartent les métiers irréalistes. Le ROME stocké ne donne pas le diplôme requis : il est estimé
+   d'après l'intitulé (« Ingénieur », « Médecin », « …logue », « Directeur » → études longues ; « Responsable », « Chef de projet »,
+   « Infirmier », « Développeur »… → Bac+2/3 ; « Technicien » → premier diplôme professionnel ; le reste → sans exigence particulière).
+   Un métier est retenu s'il demande au plus **un** niveau au-dessus de celui de la personne (deux si elle prévoit des études ou une
+   alternance) ; sans aucune expérience, les postes d'encadrement sont écartés (sauf chef d'équipe, de rang, de rayon…). Une fiche
+   est jugée sur son intitulé principal ; ses exemples ne gardent que les appellations accessibles. Sans niveau d'études connu, seuls les métiers à études longues sont écartés (prudence : le public HAPPI vise l'emploi à court terme).
+   Le parcours n'est jamais copié dans le bilan : seul l'indicateur `adapted` y figure. Exemple : une personne sans diplôme ne se voit
+   plus proposer « Chef de laboratoire » ; sur les 1 923 fiches, environ 1 050 restent accessibles.
 
 Secteurs du questionnaire → ROME (`src/lib/career-paths/sectors.ts`, alignement de nomenclatures modifiable) :
 Commerce & vente → D, M17 · Informatique & numérique → M18, I14 · Santé & social → J, K11, K12, K13 · Sécurité & défense → K17, K25 ·
@@ -45,7 +54,7 @@ Toute modification de ces règles incrémente `CAREER_PATHS_ENGINE_VERSION` ; le
 
 ## Dans le bilan
 
-Section « Pistes à explorer », après « Recommandations », dans l'aperçu de relecture et le PDF ; masquable par le formateur. Pour chaque
+Synthèse de 5 pages : page 5, « Des métiers à explorer » (trois blocs côte à côte). Version détaillée : section « Pistes à explorer », après « Recommandations », dans l'aperçu de relecture et le PDF ; masquable par le formateur. Pour chaque
 piste : grand domaine, domaine professionnel, origine, exemples de métiers, savoir-être qui en rapprochent et compétences HAPPI observées
 correspondantes, code de fiche, source. Les pistes ne sont pas transmises à la rédaction par IA ni à la version facile à lire.
 
