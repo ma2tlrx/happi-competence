@@ -8,7 +8,7 @@
  */
 
 /** Version des règles du moteur. À incrémenter si une règle change ; les bilans existants gardent leurs pistes. */
-export const CAREER_PATHS_ENGINE_VERSION = 'pistes-1.1';
+export const CAREER_PATHS_ENGINE_VERSION = 'pistes-1.2';
 
 /** Nombre de pistes présentées (choix du propriétaire : trois, pour rester impartial). */
 export const CAREER_PATHS_COUNT = 3;

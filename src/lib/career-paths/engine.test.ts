@@ -100,11 +100,26 @@ describe('pistes métiers : trois pistes, impartiales', () => {
     expect(new Set(result.paths.map((path) => path.subdomain.code)).size).toBe(3);
   });
 
-  it('la piste la mieux placée mobilise le plus de points d’appui ; à égalité, celle dont les attentes sont le mieux couvertes (N1301 plutôt que K1206, qui demande aussi « inspirer »)', () => {
+  it('la famille de métiers où les points d’appui comptent le plus souvent passe devant une famille d’une seule fiche (K12 : deux fiches proches, N13 : une seule)', () => {
     const [first, second] = computeCareerPaths(inputs()).paths;
-    expect(first).toMatchObject({ ficheCode: 'N1301', subdomain: { code: 'N13' }, domain: { code: 'N', label: 'Transport et Logistique' } });
-    expect(second).toMatchObject({ ficheCode: 'K1206', domain: { label: 'Services à la personne et à la collectivité' } });
-    expect(first!.anchors.map((anchor) => anchor.code).sort()).toEqual(['6D102', '6D108']);
+    expect(first).toMatchObject({ ficheCode: 'K1206', domain: { label: 'Services à la personne et à la collectivité' } });
+    expect(second).toMatchObject({ ficheCode: 'N1301', subdomain: { code: 'N13' }, domain: { code: 'N', label: 'Transport et Logistique' } });
+    expect(second!.anchors.map((anchor) => anchor.code).sort()).toEqual(['6D102', '6D108']);
+  });
+
+  it('hors secteurs déclarés, aucune famille de niche (instruments de musique, services funéraires)', () => {
+    const ref = reference();
+    ref.domains.B = 'Arts et façonnage d’ouvrages d’art';
+    ref.domains.B15 = 'Instruments de musique';
+    ref.domains.K26 = 'Services funéraires';
+    ref.fiches.push({ code: 'B1501', appellations: ['Facteur / Factrice d’instruments'], savoirEtre: ['6D102', '6D108'] });
+    ref.fiches.push({ code: 'K2601', appellations: ['Conseiller / Conseillère funéraire'], savoirEtre: ['6D102', '6D108'] });
+    const codes = computeCareerPaths(inputs({ reference: ref })).paths.map((path) => path.subdomain.code);
+    expect(codes).not.toContain('B15');
+    expect(codes).not.toContain('K26');
+    // Mais une personne qui vise l’art et le design peut se voir proposer cette famille.
+    const art = computeCareerPaths(inputs({ reference: ref, declaredSectors: ['art_design'] })).paths.map((path) => path.subdomain.code);
+    expect(art).toContain('B15');
   });
 
   it('un savoir-être non relié à un point d’appui n’est jamais un ancrage (6D105 : leadership n’est pas un point d’appui)', () => {
@@ -175,7 +190,7 @@ describe('pistes métiers : trois pistes, impartiales', () => {
 
   it('cite la source et la version du moteur, et liste les points d’appui utilisés', () => {
     const result = computeCareerPaths(inputs());
-    expect(result).toMatchObject({ engineVersion: 'pistes-1.1', source: 'ROME 4.0 (France Travail), version 26M10' });
+    expect(result).toMatchObject({ engineVersion: 'pistes-1.2', source: 'ROME 4.0 (France Travail), version 26M10' });
     expect(result.strengths).toEqual(["Esprit d'équipe", 'Autonomie']);
   });
 });

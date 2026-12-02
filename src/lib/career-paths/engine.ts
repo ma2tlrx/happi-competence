@@ -19,7 +19,7 @@
  */
 import { CAREER_PATHS_COUNT, CAREER_PATHS_ENGINE_VERSION, type CareerPath, type CareerPathAnchor, type CareerPathBasis, type CareerPaths, type CareerPathsUnavailable } from './model';
 import { accessRule, type AccessProfile } from './access';
-import { isSectorCode, SECTOR_ROME_PREFIXES } from './sectors';
+import { isSectorCode, MAINSTREAM_SUBDOMAINS, SECTOR_ROME_PREFIXES } from './sectors';
 
 export type LinkType = 'equivalent' | 'close' | 'partial';
 
@@ -27,6 +27,9 @@ export type LinkType = 'equivalent' | 'close' | 'partial';
 export const LINK_WEIGHTS: Record<LinkType, number> = { equivalent: 1, close: 0.75, partial: 0.5 };
 
 export const MAX_EXAMPLES = 3;
+
+/** Lissage de la moyenne d'une famille de métiers (nombre de fiches « fictives » à 0 ajoutées). */
+export const SMOOTHING = 6;
 
 export type RomeReference = {
   /** Libellés officiels : grands domaines (« K ») et domaines professionnels (« K12 »). */
@@ -87,6 +90,7 @@ function examplesOf(appellations: string[], access: ReturnType<typeof accessRule
 const byRank = (a: Candidate, b: Candidate) =>
   b.rank - a.rank || b.coverage - a.coverage || b.fiche.appellations.length - a.fiche.appellations.length || a.fiche.code.localeCompare(b.fiche.code);
 
+
 export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   const declared = [...new Set(inputs.declaredSectors)].filter(isSectorCode);
   const access = accessRule(inputs.profile);
@@ -131,6 +135,9 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   const rarity = (code: string) => Math.log(1 + total / (frequency.get(code) ?? total));
 
   const bestBySubdomain = new Map<string, Candidate>();
+  // Fiche qui illustre une famille : proche des points d'appui, courante (beaucoup d'appellations) et d'accès simple.
+  const illustration = (candidate: Candidate) =>
+    (candidate.rank * Math.log(2 + candidate.fiche.appellations.length)) / (1 + access.difficulty(candidate.fiche.appellations[0] ?? ''));
   // Rapprochement moyen de TOUTES les fiches d'un domaine professionnel (0 pour une fiche sans ancrage) :
   // on recommande un domaine où vos points d'appui comptent souvent, pas un métier de niche isolé.
   const subdomainTotals = new Map<string, { sum: number; count: number }>();
@@ -152,20 +159,25 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
     totals.sum += rank;
     const candidate: Candidate = { fiche, subdomain, domain: fiche.code[0]!, matched, rank, coverage };
     const current = bestBySubdomain.get(subdomain);
-    if (!current || byRank(candidate, current) < 0) bestBySubdomain.set(subdomain, candidate);
+    // Fiche qui illustre la famille : proche des points d'appui ET courante (beaucoup d'appellations),
+    // pour montrer « Vendeur » plutôt qu'un métier rare de la même famille.
+    if (!current || illustration(candidate) > illustration(current) || (illustration(candidate) === illustration(current) && byRank(candidate, current) < 0))
+      bestBySubdomain.set(subdomain, candidate);
   }
   // Les domaines professionnels sont ordonnés par leur rapprochement moyen ; chacun est illustré par sa fiche la plus proche.
   const candidates = [...bestBySubdomain.values()]
     .map((candidate) => {
       const totals = subdomainTotals.get(candidate.subdomain)!;
-      return { ...candidate, rank: totals.sum / totals.count };
+      // Moyenne « lissée » : une petite famille (5 fiches) ne l'emporte plus sur une grande sur quelques correspondances.
+      return { ...candidate, rank: totals.sum / (totals.count + SMOOTHING) };
     })
     .sort(byRank);
 
   // 4. Sélection impartiale.
   const sectorOf = (candidate: Candidate) => declared.find((sector) => SECTOR_ROME_PREFIXES[sector].some((prefix) => candidate.fiche.code.startsWith(prefix))) ?? null;
   const inDeclared = candidates.filter((candidate) => sectorOf(candidate) !== null);
-  const outside = candidates.filter((candidate) => sectorOf(candidate) === null);
+  // Hors secteurs déclarés : familles de métiers grand public seulement (pas de métier de niche « au hasard »).
+  const outside = candidates.filter((candidate) => sectorOf(candidate) === null && MAINSTREAM_SUBDOMAINS.has(candidate.subdomain));
 
   const chosen: { candidate: Candidate; basis: CareerPathBasis }[] = [];
   const pick = (pool: Candidate[], basis: CareerPathBasis, limit: number, preferNewSector = false) => {
@@ -186,7 +198,7 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
     pick(inDeclared, 'declared_sector', CAREER_PATHS_COUNT - 1, true);
     pick(outside, 'opening', CAREER_PATHS_COUNT);
   } else {
-    pick(candidates, 'strengths', CAREER_PATHS_COUNT);
+    pick(outside, 'strengths', CAREER_PATHS_COUNT);
   }
 
   const paths: CareerPath[] = chosen.map(({ candidate, basis }) => {

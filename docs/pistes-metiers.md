@@ -50,6 +50,14 @@ Art & design → B, E, L11, L12, L13, L15 · Hôtellerie & restauration → G11,
 Sport & animation → G12, L14, K12 · Finance & gestion → C, M12, M13, M14 · Éducation & formation → K21 · Transport & logistique → N ·
 Industrie & production → H, I · Autre → aucun.
 
+**Depuis `pistes-1.2`** (retour terrain : « instruments de musique », « services funéraires » proposés sans lien avec le profil) :
+- les savoir-être ROME sont trop généraux pour justifier un métier de niche : hors des secteurs déclarés, les pistes ne viennent que
+  de familles « grand public » qui recrutent largement des personnes en insertion (`MAINSTREAM_SUBDOMAINS`, `sectors.ts`, éditable) ;
+  dans un secteur déclaré, toutes les familles restent possibles (une personne qui vise l'art peut se voir proposer la lutherie) ;
+- la moyenne d'une famille est lissée (`SMOOTHING` = 6 fiches fictives à 0) : une famille de 5 fiches ne l'emporte plus sur une
+  famille de 50 grâce à quelques correspondances ;
+- la fiche qui illustre une famille est choisie proche des points d'appui, courante (nombre d'appellations) et d'accès simple.
+
 Toute modification de ces règles incrémente `CAREER_PATHS_ENGINE_VERSION` ; les bilans existants gardent leurs pistes.
 
 ## Dans le bilan
