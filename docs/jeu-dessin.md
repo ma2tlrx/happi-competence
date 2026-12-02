@@ -1,4 +1,4 @@
-# Jeu « Communication par dessin » (en construction)
+# Jeu « Communication par dessin »
 
 Jeu d'animation HAPPI : 1 communicant (voit l'image de référence) et 1 à 3 dessinateurs (ne la voient jamais avant la
 révélation, une couleur chacun). Même cadre que Quiz et Undercover : participants connectés, code + QR, formateur
@@ -48,11 +48,20 @@ sur des personnes identifiables), puis synthèse « profil » descriptive.
 | Indicateurs (KPI) | `stats.ts`, `roundKpis` dans `engine.ts` |
 | Tests (37) | `*.test.ts` |
 
-## À faire
+## État
 
-1. Base : table d'état de partie (comme `game_undercover_games`), routes `/api/jeux/dessin/…`, diffusion + relecture.
-2. Écrans : configuration, salon, communicant, dessinateur (canvas, annuler, effacer, raccourci Ctrl+Z), révélation (côte à côte,
-   superposition, révélation par couleur), fin de partie.
-3. Observation en direct : panneau animateur (comportements à relever par joueur, notes libres), table dédiée à RLS formateurs
-   uniquement, lien avec la session si la partie est lancée depuis le lecteur. À valider : lien éventuel avec les évaluations.
-4. Résultats non évaluatifs (« Mes jeux »), docs, tests e2e.
+Tout le parcours est développé : création (`/jeux/dessin`), salon avec code et QR, choix du communicant, répartition des couleurs par le communicant,
+dessin (souris, stylet ou doigt ; annuler, effacer, Ctrl + Z), chronomètre serveur, révélation (côte à côte, superposition avec curseur, couleur par couleur),
+rotation du communicant, panneau d'observation de l'animateur (indicateurs en direct, comportements, notes), enregistrement des indicateurs, fin de partie.
+
+## Vérifié / non vérifié
+
+- Vérifié : moteur (tests unitaires), schémas, migration (rejouée sur une base de test), compilation et build, écrans de bout en bout dans un navigateur
+  avec le vrai moteur et une API simulée (salon → répartition → dessin → révélation → manche suivante, relevés, secours animateur), alignement des traits entre écrans de tailles différentes.
+- **Non vérifié** : routes contre une vraie base Supabase (aucune pile locale dans l'environnement de développement), tests de sécurité RLS des nouvelles tables
+  (`npm run test:security` demande la pile locale), essai avec plusieurs vrais postes, tablettes et téléphones.
+
+## Pistes ultérieures
+
+Images ajoutées par le formateur (SVG contrôlés), mode écrit, vue en direct des écrans pour l'animateur, couleurs accessibles (motifs), synthèse descriptive d'un profil
+à partir des indicateurs, rattachement éventuel aux évaluations (décision à prendre), export « Mes données ».

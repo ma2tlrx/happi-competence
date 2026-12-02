@@ -154,6 +154,9 @@ export function newDrawGame(input: { gameId: string; code: string; hostId: strin
 
 export const playerList = (state: DrawState): DrawPlayer[] => Object.values(state.players).sort((a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id));
 
+/** Place d'un compte dans la partie (un compte = une place), ou undefined. */
+export const findPlayerByUser = (state: DrawState, userId: string): DrawPlayer | undefined => Object.values(state.players).find((player) => player.userId === userId);
+
 /** Pseudo : 2 à 20 caractères, espaces normalisés (le filtre de contenu est celui des autres jeux, côté route). */
 export const normalizeNickname = (value: string): string => value.replace(/\s+/g, ' ').trim();
 

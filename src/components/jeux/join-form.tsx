@@ -7,13 +7,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input } from '@/components/ui/form';
 import { joinQuiz } from '@/lib/jeux/client-quiz';
+import { dessinApi } from '@/lib/jeux/dessin/client';
 import { loginUrl } from '@/lib/jeux/client-http';
 import { CODE_LENGTH, NICKNAME_MAX, nicknameError, normalizeCode, undercoverApi } from '@/lib/jeux/client-undercover';
 
 import { GameHeading, GameStage } from './shared/game-shell';
 import { LiveRegion } from './shared/live-region';
 
-type Target = { type: 'undercover'; gameId: string } | { type: 'quiz' };
+type Target = { type: 'undercover'; gameId: string } | { type: 'dessin'; gameId: string } | { type: 'quiz' };
 
 /**
  * Accès à une partie par un compte connecté : code (saisi ou fourni par le QR code), détection du type de jeu, puis pseudo
@@ -43,7 +44,20 @@ export function JoinForm({ initialCode, defaultNickname, animator }: { initialCo
       return;
     }
     if (result.status === 404) {
-      // Pas une partie Undercover : on poursuit avec le quiz, dont le code est vérifié au moment de rejoindre.
+      // Pas une partie Undercover : le jeu de dessin, puis le quiz (dont le code est vérifié au moment de rejoindre).
+      const drawing = await dessinApi.lookup(value);
+      if (drawing.ok) {
+        setTarget({ type: 'dessin', gameId: drawing.data.game.gameId });
+        return;
+      }
+      if (drawing.status === 401) {
+        goToLogin();
+        return;
+      }
+      if (drawing.status === 409) {
+        setError({ field: 'code', message: 'Cette partie a déjà commencé : vous ne pouvez plus la rejoindre.' });
+        return;
+      }
       setTarget({ type: 'quiz' });
       return;
     }
@@ -102,6 +116,17 @@ export function JoinForm({ initialCode, defaultNickname, animator }: { initialCo
           field: 'nickname',
           message: joined.status === 409 ? 'Impossible de rejoindre : la partie a commencé, elle est complète ou ce pseudo est déjà pris.' : joined.error,
         });
+      return;
+    }
+    if (target.type === 'dessin') {
+      const joined = await dessinApi.join(target.gameId, pseudo, animator);
+      if (joined.ok) {
+        router.push(`/jouer/dessin/${target.gameId}`);
+        return;
+      }
+      setBusy(false);
+      if (joined.status === 401) goToLogin();
+      else setError({ field: 'nickname', message: joined.status === 409 ? 'Impossible de rejoindre : la partie a commencé, elle est complète ou ce pseudo est déjà pris.' : joined.error });
       return;
     }
     const result = await joinQuiz(code, pseudo, animator);

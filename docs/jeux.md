@@ -221,3 +221,15 @@ Le bouton « Jeux » de la barre du lecteur (`/formateur/sessions/[id]/lecteur`)
 - **Partie déjà en cours** : l'identifiant de la dernière partie lancée pour la session est mémorisé dans le navigateur du formateur (`localStorage`, clé `lecteur-jeu:<session>:<jeu>`) ; à la réouverture, si elle n'est pas terminée, le panneau propose « Reprendre la partie » avant « Nouvelle partie ».
 - **Limites** : la partie n'est pas rattachée au groupe en base (les jeux se rejoignent par code, comme ailleurs) ; la mémoire de reprise est propre à l'appareil. Le mode essai ne concerne que les joueurs (un animateur qui veut tester rejoint avec le code).
 - Code : `lecteur/jeux-panel.tsx`, logique pure et tests dans `lecteur/jeux-launch(.test).ts`, e2e `tests/e2e/lecteur-jeux.spec.ts`.
+
+
+## Communication par dessin
+
+Troisième jeu d'animation : un communicant décrit une image que 1 à 3 dessinateurs ne voient pas, chacun dessine sa couleur, puis les dessins sont réunis.
+Conception, décisions et état d'avancement : [jeu-dessin.md](jeu-dessin.md). Registre : traitement T12.
+
+- **Accès** : mêmes règles que les autres jeux (animateur `games.manage`, participants connectés, mode essai, code + QR sur `/jouer`). Pages : `/jeux/dessin` (création), `/jeux/dessin/partie/[gameId]` (animateur), `/jouer/dessin/[gameId]` (joueur).
+- **Routes** : `/api/jeux/dessin/games` (création, recherche par code), `…/[id]` (état propre à chaque rôle), `join`, `start`, `assign` (le communicant répartit les couleurs ; secours animateur `{ auto: true }`), `strokes` (sauvegardes régulières puis envoi final), `finish`, `next`, `end`, `observations` (relevés de l'animateur).
+- **Confidentialité** : l'image n'est livrée qu'au communicant et à l'animateur avant la révélation ; les traits ne sont visibles de personne avant la fin de la manche. Les indicateurs ne sont livrés qu'à l'animateur.
+- **Chronomètre** : fixé par le serveur à la validation de la répartition ; 5 s de grâce pour les derniers envois ; passage automatique à la révélation à la lecture de l'état.
+- **Données** : migration `20261202090000_game_dessin.sql` (état vivant 4 h ; observations 24 mois, RLS formateurs).

@@ -1,4 +1,4 @@
-import { ArrowRight, Bug, CircleHelp, Smartphone } from 'lucide-react';
+import { ArrowRight, Bug, CircleHelp, Palette, Smartphone } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -49,6 +49,20 @@ export default async function GamesHubPage() {
             </Button>
             <Button asChild variant="outline">
               <Link href="/jeux/undercover#configurations">Mes configurations</Link>
+            </Button>
+          </CardBody>
+        </Card>
+        <Card className="flex flex-col md:col-span-2">
+          <CardHeader
+            title="Communication par dessin"
+            description="Un communicant décrit une image, des dessinateurs la reproduisent sans la voir, chacun avec sa couleur : un support pour observer la précision des consignes, l’écoute et la coopération. Sur ordinateur, 2 à 4 joueurs."
+          />
+          <CardBody className="mt-auto flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href="/jeux/dessin">
+                <Palette aria-hidden />
+                Créer une partie
+              </Link>
             </Button>
           </CardBody>
         </Card>

@@ -1924,6 +1924,109 @@ export type Database = {
           },
         ]
       }
+      game_draw_games: {
+        Row: {
+          code: string
+          expires_at: string
+          id: string
+          owner_id: string
+          state: NonNullable<Json>
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          expires_at: string
+          id?: string
+          owner_id: string
+          state: NonNullable<Json>
+          version?: number
+        }
+        Update: {
+          code?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          state?: NonNullable<Json>
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_draw_games_owner_id_fkey"
+            columns: ["owner_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_draw_observations: {
+        Row: {
+          behavior: string | null
+          created_at: string
+          difficulty: string | null
+          game_ref: string
+          id: string
+          image_ref: string | null
+          kind: string
+          metrics: Json | null
+          note: string | null
+          participant_id: string
+          question_mode: string | null
+          recorded_by: string | null
+          role: string
+          round_number: number
+          tone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          behavior?: string | null
+          created_at?: string
+          difficulty?: string | null
+          game_ref: string
+          id?: string
+          image_ref?: string | null
+          kind: string
+          metrics?: Json | null
+          note?: string | null
+          participant_id: string
+          question_mode?: string | null
+          recorded_by?: string | null
+          role: string
+          round_number: number
+          tone?: string | null
+        }
+        Update: {
+          behavior?: string | null
+          created_at?: string
+          difficulty?: string | null
+          game_ref?: string
+          id?: string
+          image_ref?: string | null
+          kind?: string
+          metrics?: Json | null
+          note?: string | null
+          participant_id?: string
+          question_mode?: string | null
+          recorded_by?: string | null
+          role?: string
+          round_number?: number
+          tone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_draw_observations_participant_id_fkey"
+            columns: ["participant_id"]
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_draw_observations_recorded_by_fkey"
+            columns: ["recorded_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_undercover_games: {
         Row: {
           code: string
@@ -5359,6 +5462,8 @@ export type Database = {
         Returns: undefined
       }
       purge_expired_games: { Args: Record<PropertyKey, never>; Returns: Json }
+      purge_expired_draw_games: { Args: Record<PropertyKey, never>; Returns: number }
+      purge_old_game_draw_observations: { Args: { p_retention?: string }; Returns: number }
       rate_limit_hit: {
         Args: {
           p_action: string

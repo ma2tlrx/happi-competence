@@ -34,3 +34,4 @@ export async function broadcast(channelName: string, event: string, payload: unk
 
 export const quizChannel = (sessionId: string) => `session-${sessionId}`;
 export const undercoverChannel = (gameId: string) => `undercover-${gameId}`;
+export const dessinChannel = (gameId: string) => `dessin-${gameId}`;

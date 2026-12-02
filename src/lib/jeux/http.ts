@@ -153,6 +153,7 @@ export async function ownedSession(manager: Manager, sessionId: string): Promise
 export async function purgeExpired(): Promise<void> {
   try {
     await serviceDb().rpc('purge_expired_games');
+    await serviceDb().rpc('purge_expired_draw_games');
   } catch (cause) {
     console.error('[jeux] purge des états expirés impossible', cause);
   }
