@@ -1,6 +1,6 @@
 'use client';
 
-import { Bug, ExternalLink, Gamepad2, HelpCircle, Play, Shuffle } from 'lucide-react';
+import { Bug, ExternalLink, Gamepad2, HelpCircle, Palette, Play, Shuffle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button, buttonClasses } from '@/components/ui/button';
@@ -9,6 +9,9 @@ import { Dialog, DialogContent } from '@/components/ui/overlays';
 import { EmptyState, Notice } from '@/components/ui/primitives';
 import { createSession, getSession, listQuizzes, type QuizSummary } from '@/lib/jeux/client-quiz';
 import { undercoverApi } from '@/lib/jeux/client-undercover';
+import { dessinApi } from '@/lib/jeux/dessin/client';
+import { QUESTION_MODES, type QuestionMode } from '@/lib/jeux/dessin/engine';
+import { DIFFICULTIES, type Difficulty } from '@/lib/jeux/dessin/images';
 import { THEMES } from '@/lib/jeux/words';
 
 import {
@@ -183,6 +186,115 @@ function UndercoverSection({ sessionId }: { sessionId: string }) {
   );
 }
 
+function DessinSection({ sessionId }: { sessionId: string }) {
+  const [players, setPlayers] = useState(4);
+  const [difficulty, setDifficulty] = useState<Difficulty>('moyen');
+  const [minutes, setMinutes] = useState(5);
+  const [mode, setMode] = useState<QuestionMode>('libre');
+  const [rounds, setRounds] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [launch, setLaunch] = useState<StoredLaunch | null>(null);
+  const [resumed, setResumed] = useState(false);
+  const [checking, setChecking] = useState(true);
+
+  // Une partie mémorisée pour cette session : on vérifie qu'elle existe encore et n'est pas terminée.
+  useEffect(() => {
+    let off = false;
+    const stored = readStored(sessionId, 'dessin');
+    Promise.resolve(stored ? dessinApi.get(stored.id) : null).then((result) => {
+      if (off) return;
+      if (stored && result?.ok && isResumable(result.data.game.status)) {
+        setLaunch({ ...stored, code: result.data.game.code || stored.code });
+        setResumed(true);
+      } else if (stored && result && !result.ok && result.status !== 0) writeStored(sessionId, 'dessin', null);
+      setChecking(false);
+    });
+    return () => {
+      off = true;
+    };
+  }, [sessionId]);
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    const result = await dessinApi.create({ maxPlayers: players, difficulty, durationSec: minutes * 60, questionMode: mode, rounds });
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    const created = { id: result.data.gameId, code: result.data.code, label: `Communication par dessin : ${DIFFICULTIES[difficulty].label.toLowerCase()}, ${rounds} manche${rounds > 1 ? 's' : ''}` };
+    writeStored(sessionId, 'dessin', created);
+    setLaunch(created);
+    setResumed(false);
+  }
+
+  return (
+    <section aria-labelledby="jeu-dessin-titre" className="flex flex-col gap-4">
+      <h3 id="jeu-dessin-titre" className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+        <Palette className="size-5 text-orange-650" aria-hidden />
+        Communication par dessin
+      </h3>
+      <p className="text-[0.9375rem] text-ink-muted">
+        Un communicant décrit une image, 1 à 3 dessinateurs la reproduisent sans la voir. À jouer sur ordinateur, 2 à 4 joueurs par partie : pensez à constituer plusieurs parties pour un grand groupe.
+        Vous relevez les comportements pendant la partie depuis l’écran animateur.
+      </p>
+      {checking ? (
+        <p className="text-sm text-ink-muted" role="status">Recherche d’une partie en cours…</p>
+      ) : launch ? (
+        <Launched kind="dessin" launch={launch} resumed={resumed} onNew={() => { setLaunch(null); setResumed(false); }} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Joueurs">
+              {({ id }) => (
+                <Select id={id} value={players} onChange={(e) => setPlayers(Number(e.target.value))} className="h-11">
+                  <option value={2}>2 joueurs (1 communicant, 1 dessinateur)</option>
+                  <option value={3}>3 joueurs (1 communicant, 2 dessinateurs)</option>
+                  <option value={4}>4 joueurs (1 communicant, 3 dessinateurs)</option>
+                </Select>
+              )}
+            </Field>
+            <Field label="Difficulté">
+              {({ id }) => (
+                <Select id={id} value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)} className="h-11">
+                  {(Object.keys(DIFFICULTIES) as Difficulty[]).map((level) => <option key={level} value={level}>{DIFFICULTIES[level].label}</option>)}
+                </Select>
+              )}
+            </Field>
+            <Field label="Durée d’une manche">
+              {({ id }) => (
+                <Select id={id} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="h-11">
+                  {[3, 5, 8, 10, 15].map((value) => <option key={value} value={value}>{value} minutes</option>)}
+                </Select>
+              )}
+            </Field>
+            <Field label="Manches">
+              {({ id }) => (
+                <Select id={id} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} className="h-11">
+                  {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} manche{value > 1 ? 's' : ''}</option>)}
+                </Select>
+              )}
+            </Field>
+          </div>
+          <Field label="Mode de communication (à l’oral)">
+            {({ id }) => (
+              <Select id={id} value={mode} onChange={(e) => setMode(e.target.value as QuestionMode)} className="h-11">
+                {(Object.keys(QUESTION_MODES) as QuestionMode[]).map((value) => <option key={value} value={value}>{QUESTION_MODES[value].label}</option>)}
+              </Select>
+            )}
+          </Field>
+          {error ? <Notice variant="danger">{error}</Notice> : null}
+          <div>
+            <Button size="md" className={TOUCH} loading={busy} onClick={create}>
+              <Play aria-hidden />
+              Lancer une partie de dessin
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function QuizSection({ sessionId, memberCount }: { sessionId: string; memberCount: number }) {
   const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -279,7 +391,7 @@ function QuizSection({ sessionId, memberCount }: { sessionId: string; memberCoun
 }
 
 /**
- * Panneau « Jeux » du lecteur pédagogique : lance un Undercover ou un Quiz sans quitter le lecteur.
+ * Panneau « Jeux » du lecteur pédagogique : lance un Undercover, une Communication par dessin ou un Quiz sans quitter le lecteur.
  * Dialogue modal (focus piégé, Échap, retour du focus au bouton) ; l'écran animateur s'ouvre dans un nouvel onglet,
  * le lecteur garde donc sa position et ses chronomètres. Aucune règle de jeu ici : appels aux routes /api/jeux existantes.
  */
@@ -297,6 +409,7 @@ export function GamesPanel({ sessionId, memberCount, canLaunch, open, onOpenChan
         {canLaunch ? (
           <div className="flex flex-col gap-8">
             <UndercoverSection sessionId={sessionId} />
+            <DessinSection sessionId={sessionId} />
             <QuizSection sessionId={sessionId} memberCount={memberCount} />
           </div>
         ) : (

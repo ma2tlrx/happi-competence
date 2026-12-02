@@ -1,7 +1,7 @@
 import { THEMES, type WordPair } from '@/lib/jeux/words';
 
 /** Logique pure du panneau « Jeux » du lecteur (aucune règle de jeu : tout reste dans /api/jeux). */
-export type GameKind = 'undercover' | 'quiz';
+export type GameKind = 'undercover' | 'quiz' | 'dessin';
 export type StoredLaunch = { id: string; code: string; label: string };
 
 export function pickWordPair(themeId: string, random: () => number = Math.random): WordPair {
@@ -21,7 +21,7 @@ export function wordsProblem(civil: string, undercover: string): string | null {
 
 export const quizLaunchProblem = (questionCount: number) => (questionCount > 0 ? null : 'Ce quiz n’a encore aucune question : complétez-le avant de le lancer.');
 
-/** Statuts de fin : Undercover `game_over`, Quiz `finished`. */
+/** Statuts de fin : Undercover et dessin `game_over`, Quiz `finished`. */
 export const isResumable = (status: string) => status !== 'game_over' && status !== 'finished';
 
 export const launchStorageKey = (sessionId: string, kind: GameKind) => `lecteur-jeu:${sessionId}:${kind}`;
@@ -38,7 +38,10 @@ export function parseStoredLaunch(raw: string | null): StoredLaunch | null {
 }
 
 /** Écran animateur (projecteur). */
-export const hostPath = (kind: GameKind, id: string) => (kind === 'undercover' ? `/jeux/undercover/partie/${encodeURIComponent(id)}` : `/jeux/quiz/partie/${encodeURIComponent(id)}`);
+export const hostPath = (kind: GameKind, id: string) => {
+  const segment = kind === 'undercover' ? 'undercover' : kind === 'dessin' ? 'dessin' : 'quiz';
+  return `/jeux/${segment}/partie/${encodeURIComponent(id)}`;
+};
 
 /** Places du salon de Quiz : au moins 10 (défaut du jeu), au plus 50 (plafond du moteur), sinon l'effectif du groupe. */
 export const maxPlayersFor = (memberCount: number) => Math.max(10, Math.min(50, Math.floor(memberCount)));

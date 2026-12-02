@@ -51,4 +51,12 @@ describe('lancement de jeux depuis le lecteur', () => {
     expect(maxPlayersFor(14)).toBe(14);
     expect(maxPlayersFor(80)).toBe(50);
   });
+
+  it('construit l’adresse de l’écran animateur de chaque jeu', () => {
+    expect(hostPath('dessin', 'abc')).toBe('/jeux/dessin/partie/abc');
+    expect(hostPath('undercover', 'a b')).toBe('/jeux/undercover/partie/a%20b');
+    expect(hostPath('quiz', 'q1')).toBe('/jeux/quiz/partie/q1');
+    expect(isResumable('game_over')).toBe(false);
+    expect(isResumable('assigning')).toBe(true);
+  });
 });
