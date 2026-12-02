@@ -117,7 +117,7 @@ $$;
 revoke all on function public.purge_expired_draw_games() from public, anon, authenticated;
 grant execute on function public.purge_expired_draw_games() to service_role;
 
--- Conservation : 24 mois (à valider), à planifier comme purge_old_game_results.
+-- Conservation : 24 mois (à valider), à planifier comme la purge des résultats de jeux.
 create or replace function public.purge_old_game_draw_observations(p_retention interval default interval '24 months')
 returns integer language plpgsql security definer set search_path = '' as $$
 declare

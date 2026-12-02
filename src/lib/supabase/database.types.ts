@@ -5462,6 +5462,7 @@ export type Database = {
         Returns: undefined
       }
       purge_expired_games: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_session_context: { Args: Record<PropertyKey, never>; Returns: Json }
       purge_expired_draw_games: { Args: Record<PropertyKey, never>; Returns: number }
       purge_old_game_draw_observations: { Args: { p_retention?: string }; Returns: number }
       rate_limit_hit: {

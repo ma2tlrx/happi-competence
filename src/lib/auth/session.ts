@@ -42,26 +42,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!claims?.sub) return null;
   const user = { id: claims.sub, user_metadata: (claims.user_metadata ?? {}) as Record<string, unknown> };
 
-  // Une seule vague de lectures : profil (avec les permissions de son rôle), fiche participant
-  // et rattachement à un organisme. Les deux dernières sont vides pour les autres rôles.
-  const [profileResult, participant, membership, mfaStatus] = await Promise.all([
-    supabase.from('profiles').select('*, roles ( role_permissions ( permission_code ) )').eq('id', user.id).maybeSingle(),
-    supabase.from('participants').select('id').eq('user_id', user.id).maybeSingle(),
-    supabase.from('organization_members').select('member_role, organizations ( id, name, status )').eq('user_id', user.id).maybeSingle(),
-    supabase.rpc('my_mfa_status'),
-  ]);
-  const profile = profileResult.data;
-  if (!profile || !isRole(profile.role)) return null;
-  const permissions = { data: profile.roles?.role_permissions ?? [] };
-
-  const organization = profile.role === 'organisme' && membership.data?.organizations
-    ? {
-        id: membership.data.organizations.id,
-        name: membership.data.organizations.name,
-        status: membership.data.organizations.status as OrganizationStatus,
-        memberRole: membership.data.member_role as 'owner' | 'member',
-      }
-    : null;
+  const context = await loadSessionContext(supabase, user.id);
+  if (!context) return null;
+  const { profile, participantId, organization, permissions, mfaStatus } = context;
 
   return {
     id: user.id,
@@ -72,15 +55,71 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     phone: profile.phone,
     status: profile.status as 'active' | 'disabled',
     isDemo: profile.is_demo,
-    participantId: profile.role === 'participant' ? (participant.data?.id ?? null) : null,
-    organization,
-    permissions: (permissions.data ?? []).map((row) => row.permission_code as PermissionCode),
-    awaitingAccessCode:
-      profile.role === 'participant' && !participant.data && user.user_metadata?.account_type === 'pro',
+    participantId: profile.role === 'participant' ? participantId : null,
+    organization: profile.role === 'organisme' ? organization : null,
+    permissions,
+    awaitingAccessCode: profile.role === 'participant' && !participantId && user.user_metadata?.account_type === 'pro',
     // Le niveau vient du jeton vérifié ; facteur et obligation viennent de la base.
-    mfa: { ...parseMfaStatus(mfaStatus.error ? null : mfaStatus.data, parseAssuranceLevel(claims.aal)), aal: parseAssuranceLevel(claims.aal) },
+    mfa: { ...parseMfaStatus(mfaStatus, parseAssuranceLevel(claims.aal)), aal: parseAssuranceLevel(claims.aal) },
   };
 });
+
+type SessionContext = {
+  profile: { email: string; role: Role; first_name: string; last_name: string; phone: string | null; status: string; is_demo: boolean };
+  participantId: string | null;
+  organization: CurrentUser['organization'];
+  permissions: PermissionCode[];
+  mfaStatus: unknown;
+};
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Compte connecté en UNE requête (fonction my_session_context) : quand plusieurs personnes utilisent le site en même temps,
+ * chaque page et chaque appel d'API ne coûtent plus qu'un aller-retour vers la base pour connaître le compte. Si la fonction
+ * n'existe pas encore (migration pas encore appliquée), on revient à l'ancienne lecture en quatre requêtes parallèles.
+ */
+async function loadSessionContext(supabase: ServerClient, userId: string): Promise<SessionContext | null> {
+  const { data, error } = await supabase.rpc('my_session_context');
+  if (!error) return parseSessionContext(data);
+  return legacySessionContext(supabase, userId);
+}
+
+function parseSessionContext(value: unknown): SessionContext | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const profile = record.profile as SessionContext['profile'] | undefined;
+  if (!profile || !isRole(profile.role)) return null;
+  const membership = record.membership as { member_role?: string; id?: string; name?: string; status?: string } | null | undefined;
+  return {
+    profile,
+    participantId: typeof record.participant_id === 'string' ? record.participant_id : null,
+    organization: membership?.id
+      ? { id: membership.id, name: membership.name ?? '', status: membership.status as OrganizationStatus, memberRole: membership.member_role === 'owner' ? 'owner' : 'member' }
+      : null,
+    permissions: Array.isArray(record.permissions) ? (record.permissions.filter((code) => typeof code === 'string') as PermissionCode[]) : [],
+    mfaStatus: record.mfa ?? null,
+  };
+}
+
+async function legacySessionContext(supabase: ServerClient, userId: string): Promise<SessionContext | null> {
+  const [profileResult, participant, membership, mfaStatus] = await Promise.all([
+    supabase.from('profiles').select('*, roles ( role_permissions ( permission_code ) )').eq('id', userId).maybeSingle(),
+    supabase.from('participants').select('id').eq('user_id', userId).maybeSingle(),
+    supabase.from('organization_members').select('member_role, organizations ( id, name, status )').eq('user_id', userId).maybeSingle(),
+    supabase.rpc('my_mfa_status'),
+  ]);
+  const profile = profileResult.data;
+  if (!profile || !isRole(profile.role)) return null;
+  const org = membership.data?.organizations;
+  return {
+    profile: { email: profile.email, role: profile.role, first_name: profile.first_name, last_name: profile.last_name, phone: profile.phone, status: profile.status, is_demo: profile.is_demo },
+    participantId: participant.data?.id ?? null,
+    organization: org ? { id: org.id, name: org.name, status: org.status as OrganizationStatus, memberRole: membership.data!.member_role as 'owner' | 'member' } : null,
+    permissions: (profile.roles?.role_permissions ?? []).map((row) => row.permission_code as PermissionCode),
+    mfaStatus: mfaStatus.error ? null : mfaStatus.data,
+  };
+}
 
 /** Page d'accueil de l'espace correspondant au compte. */
 export function homePathFor(user: CurrentUser) {

@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { decodeJwtPayload, MFA_CHALLENGE_PATH } from '@/lib/auth/mfa';
+import { MFA_CHALLENGE_PATH } from '@/lib/auth/mfa';
 import { buildCsp, createNonce } from '@/lib/security/csp';
 
 /** Préfixes réservés aux utilisateurs connectés. Le contrôle du rôle est fait côté serveur, dans les layouts. */
@@ -74,12 +74,14 @@ async function guard(request: NextRequest, next: () => NextResponse) {
     },
   });
 
-  // getUser() valide le jeton auprès du serveur d'authentification (ne pas se fier à getSession() ici).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() vérifie la signature du jeton LOCALEMENT (clés asymétriques publiées par Supabase) et rafraîchit la session
+  // si elle a expiré. Il ne rappelle le serveur d'authentification que si le projet signe encore ses jetons avec l'ancien
+  // secret partagé. Avant, getUser() faisait un aller-retour réseau à CHAQUE requête : avec plusieurs personnes connectées
+  // (et les écrans de jeu qui se mettent à jour toutes les 2 secondes), ces appels s'additionnaient.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims?.sub ? claimsData.claims : null;
 
-  if (isProtected && !user) {
+  if (isProtected && !claims) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });
     }
@@ -92,14 +94,11 @@ async function guard(request: NextRequest, next: () => NextResponse) {
     return redirect;
   }
 
-  // Double authentification : un compte qui a un facteur vérifié doit saisir son code
-  // (session aal2) avant d'accéder à une page privée ou à un export. Le jeton vient d'être
-  // validé par getUser() : on peut en lire le niveau d'assurance sans revérifier la signature.
-  if (isProtected && user?.factors?.some((factor) => factor.status === 'verified')) {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (decodeJwtPayload(session?.access_token)?.aal !== 'aal2') {
+  // Double authentification : un compte qui a un facteur vérifié doit saisir son code (session aal2) avant d'accéder à une
+  // page privée ou à un export. Le niveau vient du jeton vérifié ; les facteurs, de la session (lecture locale, sans réseau).
+  if (isProtected && claims && claims.aal !== 'aal2') {
+    const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance?.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Double authentification requise.' }, { status: 401 });
       }

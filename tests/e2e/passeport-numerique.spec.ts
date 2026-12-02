@@ -23,11 +23,15 @@ async function signUp(page: Page, programme: 'HAPPI Compétence' | 'Passeport Nu
   return email;
 }
 
-/** Un formateur valide le compte « Camille Essai » : il le rattache à une session (groupe) du Passeport Numérique. */
+/**
+ * Validation du compte « Camille Essai » : rattachement à une session (groupe) du Passeport Numérique.
+ * Le compte administrateur est utilisé ici car un compte formateur de DÉMONSTRATION ne voit que des fiches de
+ * démonstration (cloisonnement voulu), alors que le compte créé par le test est un vrai compte.
+ */
 async function approveAsTrainer(browser: Browser) {
   const context = await browser.newContext();
   const trainer = await context.newPage();
-  await login(trainer, 'formateur@demo.happi.test');
+  await login(trainer, 'admin@demo.happi.test');
   await trainer.goto('/formateur/groupes?nouveau=1');
   await trainer.getByLabel('Nom du groupe').fill(`Atelier numérique ${unique()}`);
   await trainer.getByLabel('Programme').selectOption({ label: 'Passeport Numérique' });
