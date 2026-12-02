@@ -5,13 +5,14 @@ import type { z } from 'zod';
 
 import { getCurrentUser, type CurrentUser } from '@/lib/auth/session';
 import { mfaStep } from '@/lib/auth/mfa';
+import { isSameSiteRequest } from '@/lib/security/public-origin';
 import { rateLimit, requestIp } from '@/lib/security/rate-limit';
 import type { RateLimitScope } from '@/lib/security/rate-limit-core';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 import { GameDataError, getSession, type Db, type Session } from './data';
-import { canManageGames, isSameOrigin, ownsOrAdmin, playerKind } from './guards';
+import { canManageGames, ownsOrAdmin, playerKind } from './guards';
 import { idParamSchema } from './schemas';
 
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -75,8 +76,7 @@ export type Manager = { user: CurrentUser; db: Db };
  */
 export async function requireManager(request: Request): Promise<{ ok: true; manager: Manager } | { ok: false; response: NextResponse }> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-    if (!isSameOrigin(request.headers.get('origin'), host)) return { ok: false, response: error('Origine non autorisée.', 403) };
+    if (!isSameSiteRequest(request.headers)) return { ok: false, response: error('Origine non autorisée.', 403) };
   }
   const user = await getCurrentUser();
   if (!user) return { ok: false, response: error('Non authentifié', 401) };
@@ -109,8 +109,7 @@ async function signedInUser(): Promise<{ ok: true; user: CurrentUser } | { ok: f
  */
 export async function requirePlayer(request: Request): Promise<{ ok: true; player: Player } | { ok: false; response: NextResponse }> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-    if (!isSameOrigin(request.headers.get('origin'), host)) return { ok: false, response: error('Origine non autorisée.', 403) };
+    if (!isSameSiteRequest(request.headers)) return { ok: false, response: error('Origine non autorisée.', 403) };
   }
   const signedIn = await signedInUser();
   if (!signedIn.ok) return signedIn;

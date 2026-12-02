@@ -1,6 +1,7 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { publicOrigin } from '@/lib/security/public-origin';
 import { createClient } from '@/lib/supabase/server';
 import { safeInternalPath } from '@/lib/utils';
 
@@ -10,6 +11,7 @@ import { safeInternalPath } from '@/lib/utils';
  */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
+  const origin = publicOrigin(request.headers, url.origin);
   const next = safeInternalPath(url.searchParams.get('suite'), '/connexion');
   const supabase = await createClient();
 
@@ -28,9 +30,9 @@ export async function GET(request: NextRequest) {
   // sur la page de connexion, avec un message. La personne se connecte elle-même, sur l'appareil de son choix.
   if (ok && next === '/connexion') {
     await supabase.auth.signOut();
-    return NextResponse.redirect(new URL('/connexion?confirme=1', url.origin));
+    return NextResponse.redirect(new URL('/connexion?confirme=1', origin));
   }
-  const target = new URL(ok ? next : '/connexion', url.origin);
+  const target = new URL(ok ? next : '/connexion', origin);
   if (!ok) target.searchParams.set('lien', 'expire');
   return NextResponse.redirect(target);
 }

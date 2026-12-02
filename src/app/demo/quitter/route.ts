@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { DEMO_RETURN_COOKIE, verifyDemoReturn } from '@/lib/demo/return';
 import { createAdminClient, isAdminClientConfigured } from '@/lib/supabase/admin';
+import { isSameSiteRequest, publicOrigin } from '@/lib/security/public-origin';
 import { createClient } from '@/lib/supabase/server';
 
 const secret = () => process.env.RATE_LIMIT_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY ?? '';
@@ -15,8 +16,7 @@ const secret = () => process.env.RATE_LIMIT_SECRET ?? process.env.SUPABASE_SERVI
  *   revient au site : comportement d'origine. Requête venue d'un autre site : refusée.
  */
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ error: 'Requête refusée.' }, { status: 403 });
+  if (!isSameSiteRequest(request.headers)) return NextResponse.json({ error: 'Requête refusée.' }, { status: 403 });
 
   const supabase = await createClient();
   const store = await cookies();
@@ -40,5 +40,5 @@ export async function POST(request: NextRequest) {
   }
   if (destination === '/') await supabase.auth.signOut();
   store.delete(DEMO_RETURN_COOKIE);
-  return NextResponse.redirect(new URL(destination, request.nextUrl.origin), { status: 303 });
+  return NextResponse.redirect(new URL(destination, publicOrigin(request.headers, request.nextUrl.origin)), { status: 303 });
 }
