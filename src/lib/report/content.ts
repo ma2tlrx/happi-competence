@@ -94,10 +94,22 @@ export const REPORT_SECTIONS = {
 } as const;
 export type ReportSection = keyof typeof REPORT_SECTIONS;
 
+/** Fiche ROME choisie par le formateur à la place d'une piste recommandée (instantané au moment du choix). */
+export const chosenCareerPathSchema = z.object({
+  basis: z.literal('chosen'),
+  domain: z.object({ code: z.string().regex(/^[A-N]$/), label: z.string().max(300) }),
+  subdomain: z.object({ code: z.string().regex(/^[A-N][0-9]{2}$/), label: z.string().max(300) }),
+  ficheCode: z.string().regex(/^[A-N][0-9]{4}$/),
+  examples: z.array(z.string().max(200)).max(3),
+  anchors: z.array(z.object({ code: z.string().max(10), label: z.string().max(300), happiSkills: z.array(z.string().max(200)).max(40) })).max(16),
+});
+
 export const reportOptionsSchema = z.object({
   hiddenSections: z.array(z.enum(Object.keys(REPORT_SECTIONS) as [ReportSection, ...ReportSection[]])).default([]),
   structureName: z.string().trim().max(120).nullable().default(null),
   extraObservations: z.string().trim().max(3000).nullable().default(null),
+  /** Emplacements 1 à 3 des pistes métiers : null garde la piste recommandée. */
+  careerPathChoices: z.array(chosenCareerPathSchema.nullable()).max(3).default([]),
 });
 export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 

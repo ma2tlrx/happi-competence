@@ -17,7 +17,7 @@
  *    domaines) : jusqu'à deux dans les secteurs déclarés par la personne, puis au moins une ouverture
  *    hors de ces secteurs ; sans secteur déclaré, trois pistes d'après les seuls points d'appui.
  */
-import { CAREER_PATHS_COUNT, CAREER_PATHS_ENGINE_VERSION, type CareerPath, type CareerPathAnchor, type CareerPathBasis, type CareerPaths, type CareerPathsUnavailable } from './model';
+import { CAREER_PATHS_COUNT, CAREER_PATHS_ENGINE_VERSION, type CareerPath, type CareerPathAnchor, type CareerPathBasis, type CareerPaths, type CareerPathsUnavailable, type ChosenCareerPath } from './model';
 import { accessRule, type AccessProfile } from './access';
 import { isSectorCode, MAINSTREAM_SUBDOMAINS, SECTOR_ROME_PREFIXES } from './sectors';
 
@@ -91,6 +91,63 @@ const byRank = (a: Candidate, b: Candidate) =>
   b.rank - a.rank || b.coverage - a.coverage || b.fiche.appellations.length - a.fiche.appellations.length || a.fiche.code.localeCompare(b.fiche.code);
 
 
+/** Points d'appui (1) et savoir-être ROME qui y sont reliés par une correspondance validée (2). */
+function anchorsOf(inputs: Pick<CareerPathsInputs, 'frameworks' | 'mappings'>): { strengthNames: string[]; anchors: Map<string, Anchor> } {
+  const strengthKeys: { framework: string; code: string; name: string }[] = [];
+  for (const framework of inputs.frameworks) {
+    if (framework.insufficient) continue;
+    const names = new Map(framework.skills.map((skill) => [skill.code, skill.name]));
+    for (const code of framework.strengths) strengthKeys.push({ framework: framework.code, code, name: names.get(code) ?? code });
+  }
+  const anchors = new Map<string, Anchor>();
+  for (const key of strengthKeys) {
+    for (const mapping of inputs.mappings) {
+      if (mapping.frameworkCode !== key.framework || mapping.skillCode !== key.code) continue;
+      const anchor = anchors.get(mapping.savoirEtreCode) ?? { code: mapping.savoirEtreCode, label: mapping.savoirEtreLabel, weight: 0, skills: [] };
+      anchor.weight = Math.max(anchor.weight, LINK_WEIGHTS[mapping.linkType]);
+      if (!anchor.skills.includes(key.name)) anchor.skills.push(key.name);
+      anchors.set(anchor.code, anchor);
+    }
+  }
+  return { strengthNames: strengthKeys.map((key) => key.name), anchors };
+}
+
+/**
+ * Piste construite à partir d'une fiche choisie par le formateur : mêmes informations qu'une piste
+ * recommandée (famille, exemples, savoir-être qui rejoignent les points d'appui). Aucun filtre
+ * d'accessibilité : le choix du formateur prime ; l'intitulé principal de la fiche vient en premier.
+ */
+export function careerPathForFiche(inputs: Pick<CareerPathsInputs, 'frameworks' | 'mappings' | 'reference'>, ficheCode: string): ChosenCareerPath | null {
+  const reference = inputs.reference;
+  const fiche = reference?.fiches.find((entry) => entry.code === ficheCode);
+  if (!reference || !fiche) return null;
+  const subdomain = fiche.code.slice(0, 3);
+  const domain = fiche.code[0]!;
+  if (!reference.domains[subdomain] || !reference.domains[domain]) return null;
+  const { anchors } = anchorsOf(inputs);
+  const matched = [...new Set(fiche.savoirEtre)]
+    .map((code) => anchors.get(code))
+    .filter((anchor): anchor is Anchor => Boolean(anchor))
+    .sort((a, b) => b.weight - a.weight || a.code.localeCompare(b.code));
+  const access = accessRule(null);
+  const [main, ...rest] = fiche.appellations;
+  const others = [...rest].map((label, index) => ({ label, index })).sort((a, b) => access.difficulty(a.label) - access.difficulty(b.label) || a.index - b.index);
+  const examples: string[] = [];
+  for (const raw of [main ?? '', ...others.map((entry) => entry.label)]) {
+    const label = raw.trim();
+    if (label && !examples.some((example) => example.toLocaleLowerCase('fr') === label.toLocaleLowerCase('fr'))) examples.push(label);
+    if (examples.length === MAX_EXAMPLES) break;
+  }
+  return {
+    basis: 'chosen',
+    domain: { code: domain, label: reference.domains[domain]! },
+    subdomain: { code: subdomain, label: reference.domains[subdomain]! },
+    ficheCode: fiche.code,
+    examples,
+    anchors: matched.map((anchor) => ({ code: anchor.code, label: anchor.label, happiSkills: [...anchor.skills] })),
+  };
+}
+
 export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   const declared = [...new Set(inputs.declaredSectors)].filter(isSectorCode);
   const access = accessRule(inputs.profile);
@@ -105,27 +162,10 @@ export function computeCareerPaths(inputs: CareerPathsInputs): CareerPaths {
   if (!reference || reference.fiches.length === 0) return unavailable(base, 'no_reference');
   if (inputs.mappings.length === 0) return unavailable(base, 'no_validated_mappings');
 
-  // 1. Points d'appui.
-  const strengthKeys: { framework: string; code: string; name: string }[] = [];
-  for (const framework of inputs.frameworks) {
-    if (framework.insufficient) continue;
-    const names = new Map(framework.skills.map((skill) => [skill.code, skill.name]));
-    for (const code of framework.strengths) strengthKeys.push({ framework: framework.code, code, name: names.get(code) ?? code });
-  }
-  base.strengths = strengthKeys.map((key) => key.name);
-  if (strengthKeys.length === 0) return unavailable(base, 'no_strengths');
-
-  // 2. Ancrages.
-  const anchors = new Map<string, Anchor>();
-  for (const key of strengthKeys) {
-    for (const mapping of inputs.mappings) {
-      if (mapping.frameworkCode !== key.framework || mapping.skillCode !== key.code) continue;
-      const anchor = anchors.get(mapping.savoirEtreCode) ?? { code: mapping.savoirEtreCode, label: mapping.savoirEtreLabel, weight: 0, skills: [] };
-      anchor.weight = Math.max(anchor.weight, LINK_WEIGHTS[mapping.linkType]);
-      if (!anchor.skills.includes(key.name)) anchor.skills.push(key.name);
-      anchors.set(anchor.code, anchor);
-    }
-  }
+  // 1. Points d'appui, puis 2. ancrages.
+  const { strengthNames, anchors } = anchorsOf(inputs);
+  base.strengths = strengthNames;
+  if (strengthNames.length === 0) return unavailable(base, 'no_strengths');
   if (anchors.size === 0) return unavailable(base, 'no_anchors');
 
   // 3. Rapprochement des fiches (rareté de chaque savoir-être dans le référentiel).

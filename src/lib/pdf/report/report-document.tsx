@@ -4,9 +4,9 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer';
 import type { Style } from '@react-pdf/stylesheet';
 import type { ReactNode } from 'react';
 
-import type { CareerPath, CareerPaths } from '@/lib/career-paths/model';
+import { effectiveCareerPaths, type CareerPath, type CareerPaths } from '@/lib/career-paths/model';
 import { writingMention } from '@/lib/report/ai-disclosure';
-import { ANCHORS_LABEL, anchorLine, basisLabel, careerPathsLead, CAREER_PATHS_TITLE, careerPathsView, EXAMPLES_LABEL, ficheLabel, sourceLine } from '@/lib/report/career-paths-copy';
+import { ANCHORS_LABEL, anchorLine, basisLabel, careerPathsLead, CAREER_PATHS_TITLE, careerPathsView, EXAMPLES_LABEL, ficheLabel, isAdjusted, sourceLine } from '@/lib/report/career-paths-copy';
 import { EASY_READ_MENTION, easyReadWritingMention, type EasyReadContent } from '@/lib/report/easy-read';
 import { BEHAVIOUR_THEMES, PRIORITIES, type ReportContent, type ReportOptions, type ReportSection } from '@/lib/report/content';
 import type { ReportData, ReportFramework, ReportSkill } from '@/lib/report/model';
@@ -578,8 +578,12 @@ function CareerPathBlock({ path }: { path: CareerPath }) {
             <Text style={{ marginBottom: 6 }}>{path.examples.join(' ; ')}</Text>
           </>
         ) : null}
-        <Text style={[s.small, { fontWeight: 700, color: C.ink, marginBottom: 2 }]}>{ANCHORS_LABEL}</Text>
-        <Bullets items={path.anchors.map(anchorLine)} />
+        {path.anchors.length ? (
+          <>
+            <Text style={[s.small, { fontWeight: 700, color: C.ink, marginBottom: 2 }]}>{ANCHORS_LABEL}</Text>
+            <Bullets items={path.anchors.map(anchorLine)} />
+          </>
+        ) : null}
       </View>
     </View>
   );
@@ -613,7 +617,7 @@ export function CareerPathsSection({
           {view.paths.map((path) => (
             <CareerPathBlock key={`${path.subdomain.code}-${path.ficheCode}`} path={path} />
           ))}
-          <Text style={[s.small, { marginTop: 4 }]}>{sourceLine(careerPaths.source)}</Text>
+          <Text style={[s.small, { marginTop: 4 }]}>{sourceLine(careerPaths.source, isAdjusted(view.paths))}</Text>
         </>
       )}
     </View>
@@ -726,8 +730,10 @@ export function EasyRead({ easyRead, number }: { easyRead: NonNullable<ReportDoc
   );
 }
 
-export function ReportDocument({ data, content, options, meta, root = process.cwd(), easyRead = null }: ReportDocumentProps) {
+export function ReportDocument({ data: stored, content, options, meta, root = process.cwd(), easyRead = null }: ReportDocumentProps) {
   registerReportFonts(root);
+  // Pistes présentées : recommandations du moteur, sauf celles remplacées par le formateur.
+  const data: ReportData = { ...stored, careerPaths: effectiveCareerPaths(stored.careerPaths, options.careerPathChoices) };
   const hidden = new Set(options.hiddenSections);
   const ct = data.frameworks.find((framework) => framework.code === 'transversal');
   const hbs = data.frameworks.find((framework) => framework.code === 'sociocognitive');

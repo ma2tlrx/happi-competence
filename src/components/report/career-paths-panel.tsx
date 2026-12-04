@@ -1,5 +1,5 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/primitives';
-import type { CareerPath, CareerPaths } from '@/lib/career-paths/model';
+import { effectiveCareerPaths, type CareerPath, type CareerPaths } from '@/lib/career-paths/model';
 import {
   ANCHORS_LABEL,
   anchorLine,
@@ -9,6 +9,7 @@ import {
   careerPathsView,
   EXAMPLES_LABEL,
   ficheLabel,
+  isAdjusted,
   sourceLine,
 } from '@/lib/report/career-paths-copy';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,19 @@ import { cn } from '@/lib/utils';
  * « Pistes à explorer » dans l'espace de relecture : mêmes textes que le PDF.
  * Les pistes ne sont pas classées : pas de numéro, ordre du moteur conservé.
  */
-export function CareerPathsPanel({ careerPaths, hidden, review }: { careerPaths: CareerPaths | null | undefined; hidden: boolean; review: boolean }) {
+export function CareerPathsPanel({
+  careerPaths: computed,
+  choices,
+  hidden,
+  review,
+}: {
+  careerPaths: CareerPaths | null | undefined;
+  /** Pistes remplacées par le formateur (réglages du bilan). */
+  choices?: (CareerPath | null)[];
+  hidden: boolean;
+  review: boolean;
+}) {
+  const careerPaths = effectiveCareerPaths(computed, choices);
   const view = careerPathsView(careerPaths, { hidden, review });
   if (view.kind === 'none' || !careerPaths) return null;
   return (
@@ -33,7 +46,7 @@ export function CareerPathsPanel({ careerPaths, hidden, review }: { careerPaths:
                 <PathCard key={`${path.subdomain.code}-${path.ficheCode}`} path={path} />
               ))}
             </ul>
-            <p className="text-sm text-ink-muted">{sourceLine(careerPaths.source)}</p>
+            <p className="text-sm text-ink-muted">{sourceLine(careerPaths.source, isAdjusted(view.paths))}</p>
           </>
         )}
       </CardBody>
@@ -56,14 +69,16 @@ function PathCard({ path }: { path: CareerPath }) {
           <p>{path.examples.join(' ; ')}</p>
         </div>
       ) : null}
-      <div className="text-sm">
-        <p className="font-semibold">{ANCHORS_LABEL}</p>
-        <ul className="mt-1 list-disc space-y-1 pl-5 marker:text-orange-500">
-          {path.anchors.map((anchor) => (
-            <li key={anchor.code}>{anchorLine(anchor)}</li>
-          ))}
-        </ul>
-      </div>
+      {path.anchors.length ? (
+        <div className="text-sm">
+          <p className="font-semibold">{ANCHORS_LABEL}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 marker:text-orange-500">
+            {path.anchors.map((anchor) => (
+              <li key={anchor.code}>{anchorLine(anchor)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="mt-auto text-xs text-ink-subtle">{ficheLabel(path.ficheCode)}</p>
     </li>
   );

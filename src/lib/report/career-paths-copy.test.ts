@@ -20,6 +20,7 @@ describe('libellés des pistes à explorer', () => {
     expect(basisLabel(sector)).toBe('Dans un secteur que vous visez');
     expect(basisLabel(opening)).toBe('Une ouverture, hors de vos choix de départ');
     expect(basisLabel({ ...sector, basis: 'strengths' })).toBe('D’après vos points d’appui');
+    expect(basisLabel({ ...sector, basis: 'chosen' })).toBe('Choisie avec votre formateur');
   });
 
   it('ne cite jamais le secteur déclaré (le bilan validé est lisible par l’organisme, le questionnaire non)', () => {

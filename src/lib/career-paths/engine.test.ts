@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeCareerPaths, type CareerPathsInputs, type RomeReference } from './engine';
+import { careerPathForFiche, computeCareerPaths, type CareerPathsInputs, type RomeReference } from './engine';
+import { effectiveCareerPaths } from './model';
 import { SECTOR_ROME_PREFIXES } from './sectors';
 
 /**
@@ -227,5 +228,43 @@ describe('pistes métiers : parcours déclaré', () => {
     expect(result.paths.map((path) => path.ficheCode)).not.toContain('J1302');
     expect(result.paths.length).toBeGreaterThan(0);
     for (const path of result.paths) for (const example of path.examples) expect(example).not.toMatch(/Coordinat|laboratoire|Biolog/);
+  });
+});
+
+describe('pistes métiers : choix du formateur', () => {
+  it('construit la piste d’une fiche choisie : famille, intitulé principal d’abord, savoir-être rejoignant les points d’appui', () => {
+    const path = careerPathForFiche(inputs(), 'N1301');
+    expect(path).toEqual({
+      basis: 'chosen',
+      domain: { code: 'N', label: 'Transport et Logistique' },
+      subdomain: { code: 'N13', label: "Personnel d'encadrement de la logistique" },
+      ficheCode: 'N1301',
+      examples: ['Chef / Cheffe d’équipe logistique'],
+      anchors: [
+        { code: '6D102', label: SE_LABELS['6D102'], happiSkills: ["Esprit d'équipe"] },
+        { code: '6D108', label: SE_LABELS['6D108'], happiSkills: ['Autonomie'] },
+      ],
+    });
+  });
+
+  it('accepte une fiche sans lien avec les points d’appui, et refuse une fiche inconnue', () => {
+    expect(careerPathForFiche(inputs({ mappings: [] }), 'K2111')?.anchors).toEqual([]);
+    expect(careerPathForFiche(inputs(), 'Z9999')).toBeNull();
+  });
+
+  it('remplace seulement les emplacements choisis, sans toucher aux pistes calculées', () => {
+    const computed = computeCareerPaths(inputs());
+    const chosen = careerPathForFiche(inputs(), 'K2111')!;
+    const merged = effectiveCareerPaths(computed, [null, chosen])!;
+    expect(merged.paths.map((path) => path.ficheCode)).toEqual([computed.paths[0]!.ficheCode, 'K2111', computed.paths[2]!.ficheCode]);
+    expect(computed.paths[1]!.ficheCode).not.toBe('K2111');
+    expect(effectiveCareerPaths(computed, [])).toBe(computed);
+  });
+
+  it('propose les métiers choisis même quand aucune piste n’a pu être calculée', () => {
+    const chosen = careerPathForFiche(inputs(), 'K2111')!;
+    const unavailable = computeCareerPaths(inputs({ mappings: [] }));
+    expect(effectiveCareerPaths(unavailable, [chosen])).toMatchObject({ status: 'ok', reason: null, paths: [chosen] });
+    expect(effectiveCareerPaths(null, [null, null, chosen])).toMatchObject({ status: 'ok', paths: [chosen] });
   });
 });

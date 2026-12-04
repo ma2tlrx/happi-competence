@@ -23,7 +23,9 @@ export type CareerPathBasis =
   /** Hors des secteurs déclarés : une ouverture, pour ne pas enfermer la personne dans ses premiers choix. */
   | 'opening'
   /** Aucun secteur déclaré : pistes issues des seuls points d'appui, dans trois grands domaines différents. */
-  | 'strengths';
+  | 'strengths'
+  /** Fiche choisie à la main par le formateur, à la place d'une piste recommandée (réglage du brouillon). */
+  | 'chosen';
 
 /** Un savoir-être ROME sur lequel la piste s'appuie, et les compétences HAPPI observées qui y mènent. */
 export type CareerPathAnchor = {
@@ -47,6 +49,9 @@ export type CareerPath = {
   /** Savoir-être de la fiche qui rejoignent les points d'appui de la personne (au moins un). */
   anchors: CareerPathAnchor[];
 };
+
+/** Piste choisie à la main par le formateur. */
+export type ChosenCareerPath = CareerPath & { basis: 'chosen' };
 
 /** Pourquoi aucune piste n'est proposée (message clair dans le bilan, jamais de piste « au hasard »). */
 export type CareerPathsUnavailable =
@@ -74,3 +79,30 @@ export type CareerPaths = {
    */
   adapted?: boolean;
 };
+
+/** Source citée quand aucune piste n'a été calculée (seulement des choix du formateur). */
+export const DEFAULT_CAREER_PATHS_SOURCE = 'ROME 4.0 (France Travail)';
+
+/**
+ * Pistes présentées dans le bilan : la piste recommandée de chaque emplacement, sauf si le formateur
+ * l'a remplacée par une fiche de son choix (`choices[i]`). Les pistes calculées, figées dans les
+ * résultats du bilan, ne sont jamais modifiées : les choix sont des réglages du brouillon.
+ */
+export function effectiveCareerPaths(careerPaths: CareerPaths | null | undefined, choices: (CareerPath | null)[] | undefined): CareerPaths | null {
+  if (!choices?.some(Boolean)) return careerPaths ?? null;
+  const base: CareerPaths = careerPaths ?? {
+    engineVersion: CAREER_PATHS_ENGINE_VERSION,
+    source: DEFAULT_CAREER_PATHS_SOURCE,
+    status: 'unavailable',
+    reason: null,
+    paths: [],
+    strengths: [],
+  };
+  const recommended = base.status === 'ok' ? base.paths : [];
+  const paths: CareerPath[] = [];
+  for (let index = 0; index < CAREER_PATHS_COUNT; index += 1) {
+    const path = choices[index] ?? recommended[index];
+    if (path) paths.push(path);
+  }
+  return paths.length ? { ...base, status: 'ok', reason: null, paths } : base;
+}

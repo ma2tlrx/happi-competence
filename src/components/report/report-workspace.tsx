@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
 
 import { createReport, deleteDraft, finalizeReport, regenerateContent, saveReport } from '@/app/formateur/participants/[id]/bilan/actions';
+import { CareerPathPicker } from '@/components/report/career-path-picker';
 import { CareerPathsPanel } from '@/components/report/career-paths-panel';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form';
@@ -204,6 +205,7 @@ export function ReportWorkspace({
 
               <CareerPathsPanel
                 careerPaths={selected.data.careerPaths}
+                choices={selected.options.careerPathChoices}
                 hidden={selected.options.hiddenSections.includes('careerPaths')}
                 review={selected.status === 'draft'}
               />
@@ -400,6 +402,13 @@ function ContentEditor({
             </div>
           </div>
         </fieldset>
+
+        <CareerPathPicker
+          reportId={report.id}
+          recommended={data.careerPaths}
+          choices={options.careerPathChoices}
+          onChange={(careerPathChoices) => setOptions((current) => ({ ...current, careerPathChoices }))}
+        />
 
         <fieldset className="space-y-4">
           <legend className="mb-2 font-display text-base font-semibold">Introduction et profil</legend>

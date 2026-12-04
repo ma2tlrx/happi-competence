@@ -36,6 +36,8 @@ export function basisLabel(path: Pick<CareerPath, 'basis'>): string {
       return 'Une ouverture, hors de vos choix de départ';
     case 'strengths':
       return 'D’après vos points d’appui';
+    case 'chosen':
+      return 'Choisie avec votre formateur';
   }
 }
 
@@ -47,8 +49,15 @@ export function ficheLabel(code: string): string {
   return `Fiche ROME ${code}`;
 }
 
-export function sourceLine(source: string): string {
-  return `Source : ${source}. Pistes calculées automatiquement à partir des correspondances validées par l’équipe HAPPI ; elles ne modifient aucun niveau.`;
+/** `adjusted` : au moins une piste a été choisie par le formateur. */
+export function sourceLine(source: string, adjusted = false): string {
+  return adjusted
+    ? `Source : ${source}. Pistes calculées à partir des correspondances validées par l’équipe HAPPI, puis ajustées avec votre formateur ; elles ne modifient aucun niveau.`
+    : `Source : ${source}. Pistes calculées automatiquement à partir des correspondances validées par l’équipe HAPPI ; elles ne modifient aucun niveau.`;
+}
+
+export function isAdjusted(paths: CareerPath[]): boolean {
+  return paths.some((path) => path.basis === 'chosen');
 }
 
 export function unavailableMessage(reason: CareerPathsUnavailable | null): string {

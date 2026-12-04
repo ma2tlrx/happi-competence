@@ -4,9 +4,9 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer';
 import type { Style } from '@react-pdf/stylesheet';
 import type { ReactNode } from 'react';
 
-import type { CareerPath } from '@/lib/career-paths/model';
+import { effectiveCareerPaths, type CareerPath } from '@/lib/career-paths/model';
 import { writingMention } from '@/lib/report/ai-disclosure';
-import { careerPathsView, sourceLine } from '@/lib/report/career-paths-copy';
+import { careerPathsView, isAdjusted, sourceLine } from '@/lib/report/career-paths-copy';
 import type { ReportContent } from '@/lib/report/content';
 import type { ReportData, ReportFramework, ReportSkill } from '@/lib/report/model';
 import { clip, explainSkill, SELF_GAP_LABELS, SELF_GAP_SHORT, selfGap, type SelfGap } from '@/lib/report/skill-explanations';
@@ -427,9 +427,11 @@ function CareerBlock({ path }: { path: CareerPath }) {
           {path.examples.map((example) => clip(example, 60)).join(' ; ')}
         </Text>
       ) : null}
-      <Text style={{ fontSize: 8, lineHeight: 1.4, marginTop: 4, color: C.muted }}>
-        Vous en rapprochent : {clip([...new Set(path.anchors.flatMap((anchor) => anchor.happiSkills))].join(', '), 110)}
-      </Text>
+      {path.anchors.length ? (
+        <Text style={{ fontSize: 8, lineHeight: 1.4, marginTop: 4, color: C.muted }}>
+          Vous en rapprochent : {clip([...new Set(path.anchors.flatMap((anchor) => anchor.happiSkills))].join(', '), 110)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -451,7 +453,7 @@ function Closing({ data, content, meta, review }: { data: ReportData; content: R
               <CareerBlock key={`${path.subdomain.code}-${path.ficheCode}`} path={path} />
             ))}
           </View>
-          <Text style={[s.small, { fontSize: 7, marginTop: 4 }]}>{clip(sourceLine(data.careerPaths!.source), 220)}</Text>
+          <Text style={[s.small, { fontSize: 7, marginTop: 4 }]}>{clip(sourceLine(data.careerPaths!.source, isAdjusted(view.paths)), 220)}</Text>
         </>
       ) : view.kind === 'unavailable' ? (
         <View style={s.box}>
@@ -500,7 +502,9 @@ function Closing({ data, content, meta, review }: { data: ReportData; content: R
   );
 }
 
-export function SynthesisDocument({ data, content, options, meta, root = process.cwd() }: Omit<ReportDocumentProps, 'easyRead'>) {
+export function SynthesisDocument({ data: stored, content, options, meta, root = process.cwd() }: Omit<ReportDocumentProps, 'easyRead'>) {
+  // Pistes présentées : recommandations du moteur, sauf celles remplacées par le formateur.
+  const data: ReportData = { ...stored, careerPaths: effectiveCareerPaths(stored.careerPaths, options.careerPathChoices) };
   registerReportFonts(root);
   const ct = data.frameworks.find((framework) => framework.code === 'transversal') ?? data.frameworks[0];
   const hbs = data.frameworks.find((framework) => framework.code === 'sociocognitive') ?? data.frameworks.find((framework) => framework !== ct);

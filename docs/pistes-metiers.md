@@ -66,6 +66,24 @@ Synthèse de 5 pages : page 5, « Des métiers à explorer » (trois blocs côte
 piste : grand domaine, domaine professionnel, origine, exemples de métiers, savoir-être qui en rapprochent et compétences HAPPI observées
 correspondantes, code de fiche, source. Les pistes ne sont pas transmises à la rédaction par IA ni à la version facile à lire.
 
+## Choix du formateur
+
+Sur un brouillon, la rubrique « Pistes métiers » de l'éditeur montre les trois pistes recommandées.
+Le formateur peut remplacer chacune par n'importe quelle fiche ROME : liste déroulante groupée par
+domaine professionnel, avec une recherche sur le code, le domaine et **toutes** les appellations
+(« caissier » trouve « Hôte / Hôtesse de caisse »). « Revenir à la recommandation » annule le choix.
+
+- Les pistes calculées restent figées dans les résultats du bilan (`data.careerPaths`, immuable) ; les
+  choix sont des réglages du brouillon (`options.careerPathChoices`, trois emplacements, `null` = piste
+  recommandée) et se figent à la validation.
+- Une piste choisie est construite comme une piste recommandée (`careerPathForFiche`) : famille de
+  métiers, intitulé principal de la fiche puis deux autres appellations, savoir-être de la fiche qui
+  rejoignent les points d'appui. Aucun filtre d'accessibilité : le choix du formateur prime.
+- Elle porte la mention « Choisie avec votre formateur », et la source précise que les pistes ont été
+  « ajustées avec votre formateur ».
+- Le référentiel ROME est gardé une heure en mémoire du serveur pour la recherche (données publiques,
+  identiques pour tous).
+
 ## Limites connues
 
 - Le ROME dit qu'une fiche **mobilise** un savoir-être, pas à quel niveau : aucune correspondance de niveau n'est faite.

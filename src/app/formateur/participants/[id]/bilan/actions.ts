@@ -10,6 +10,8 @@ import { notifyReportFinalized } from '@/lib/email/events';
 import type { Json } from '@/lib/supabase/database.types';
 import { createClient } from '@/lib/supabase/server';
 import { generateReportContent } from '@/lib/report/ai';
+import { listRomeFiches, loadChosenCareerPath, searchRomeFiches, type RomeFicheOption } from '@/lib/career-paths/load';
+import type { ChosenCareerPath } from '@/lib/career-paths/model';
 import { checkContent, reportContentSchema, reportOptionsSchema, type ReportContent } from '@/lib/report/content';
 import { computeReportData, getReport } from '@/lib/report/load';
 import { REPORT_ENGINE_VERSION } from '@/lib/report/model';
@@ -91,7 +93,7 @@ export async function regenerateContent(reportId: string): Promise<ActionState> 
   return written.ok ? actionSuccess(written.message) : actionError(written.message);
 }
 
-const saveSchema = z.object({ reportId: uuid, content: z.string().max(400_000), options: z.string().max(20_000) });
+const saveSchema = z.object({ reportId: uuid, content: z.string().max(400_000), options: z.string().max(40_000) });
 
 /** Enregistre le texte relu ou rédigé à la main, après contrôle de cohérence avec les résultats. */
 export async function saveReport(input: { reportId: string; content: ReportContent; options: unknown }): Promise<ActionState> {
@@ -156,4 +158,40 @@ export async function deleteDraft(reportId: string): Promise<ActionState> {
   if (error) return actionError(databaseErrorMessage(error));
   revalidatePath(pathFor(report.participantId));
   return actionSuccess(`Brouillon (version ${report.version}) supprimé.`);
+}
+
+/** Liste des fiches ROME proposée au formateur pour remplacer une piste recommandée. */
+export async function romeFicheOptions(): Promise<ActionState<{ fiches: RomeFicheOption[] }>> {
+  await requireRole('formateur', 'admin');
+  const supabase = await createClient();
+  const fiches = await listRomeFiches(supabase);
+  if (!fiches?.length) return actionError('Le référentiel des métiers n’est pas disponible.');
+  return actionSuccess('', { fiches });
+}
+
+/** Recherche dans toutes les appellations des fiches ROME (« caissier » trouve « Personnel de caisse »). */
+export async function searchRomeFicheCodes(query: string): Promise<ActionState<{ codes: string[] }>> {
+  await requireRole('formateur', 'admin');
+  const text = typeof query === 'string' ? query.slice(0, 120) : '';
+  const supabase = await createClient();
+  const codes = await searchRomeFiches(supabase, text);
+  if (!codes) return actionError('Le référentiel des métiers n’est pas disponible.');
+  return actionSuccess('', { codes });
+}
+
+/**
+ * Prépare la piste d'une fiche ROME choisie par le formateur (famille, exemples, savoir-être qui
+ * rejoignent les points d'appui). Rien n'est enregistré ici : le choix l'est avec le brouillon.
+ */
+export async function chooseCareerPath(reportId: string, ficheCode: string): Promise<ActionState<{ path: ChosenCareerPath }>> {
+  await requireRole('formateur', 'admin');
+  if (!uuid.safeParse(reportId).success) return actionError('Bilan introuvable.');
+  if (!/^[A-N][0-9]{4}$/.test(ficheCode)) return actionError('Fiche métier introuvable.');
+  const supabase = await createClient();
+  const report = await getReport(supabase, reportId);
+  if (!report) return actionError('Bilan introuvable.');
+  if (report.status !== 'draft') return actionError('Ce bilan est validé : il ne peut plus être modifié.');
+  const path = await loadChosenCareerPath(supabase, report.data, ficheCode);
+  if (!path) return actionError('Fiche métier introuvable.');
+  return actionSuccess('', { path });
 }

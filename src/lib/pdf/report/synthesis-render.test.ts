@@ -104,6 +104,13 @@ describe('synthèse du bilan en 5 pages', () => {
     60_000,
   );
 
+  it('tient en 5 pages avec des métiers choisis par le formateur', async () => {
+    const chosen = { ...CAREER_PATHS_FIXTURE.paths[0]!, basis: 'chosen' as const, ficheCode: 'D1106', anchors: [] };
+    const withChoices = reportOptionsSchema.parse({ careerPathChoices: [null, chosen, chosen] });
+    const buffer = await renderToBuffer(createElement(SynthesisDocument, { data: { ...data, careerPaths: CAREER_PATHS_UNAVAILABLE_FIXTURE }, content: null, options: withChoices, meta }) as never);
+    expect(pages(buffer)).toBe(5);
+  }, 60_000);
+
   it('tient aussi en 5 pages sans aucune donnée', async () => {
     const empty = buildReportData(fixturePassport({ withGroup: false }), new Map(), new Date('2026-07-01T10:00:00Z'));
     const buffer = await renderToBuffer(createElement(SynthesisDocument, { data: empty, content: null, options, meta: { ...meta, status: 'draft' } }) as never);
