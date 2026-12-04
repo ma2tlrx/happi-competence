@@ -1,5 +1,5 @@
 import { ClipboardList, Download, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { FilterForm } from '@/components/outcomes/impact-view';
 import { Button, buttonClasses } from '@/components/ui/button';

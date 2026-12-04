@@ -1,6 +1,6 @@
 import { Send, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ReferralStatusBadge } from '@/components/referrals/display';
 import { buttonClasses } from '@/components/ui/button';

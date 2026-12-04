@@ -1,6 +1,6 @@
 import { FileDown, Share2, Sparkles } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ListenButton } from '@/components/a11y/listen-button';
 import { BilanView } from '@/components/passport/bilan-view';

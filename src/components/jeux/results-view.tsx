@@ -1,5 +1,5 @@
 import { Gamepad2, Medal, Target, Timer, Trophy } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice, StatTile, Table, TableWrap, Td, Th, Tr } from '@/components/ui/primitives';
 import { formatSeconds, GAME_LABELS, ROLE_LABELS, summarizeResults, type GameResultRow } from '@/lib/jeux/results';

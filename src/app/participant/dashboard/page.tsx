@@ -1,7 +1,7 @@
 import { CalendarDays, MapPin } from 'lucide-react';
 import Image from 'next/image';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ChallengeCelebration } from '@/components/engagement/celebration';
 import { ChallengeRow, NextStepCard, StarTotal } from '@/components/engagement/challenges';

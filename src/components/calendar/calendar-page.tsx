@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { buttonClasses } from '@/components/ui/button';
 import { FilterSelect } from '@/components/ui/navigation';

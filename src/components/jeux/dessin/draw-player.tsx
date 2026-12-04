@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Hourglass, MessageSquareQuote, Palette, Timer } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CodeBadge } from '@/components/jeux/shared/code-badge';

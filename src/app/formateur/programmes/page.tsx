@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Check, MonitorSmartphone } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ProgramVideoButton } from '@/components/programmes/video-button';
 import { Button } from '@/components/ui/button';

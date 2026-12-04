@@ -1,6 +1,6 @@
 import { ArrowRight, FileDown, ListPlus } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { SatisfactionResults } from '@/components/satisfaction/results-view';
 import { Button } from '@/components/ui/button';

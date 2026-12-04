@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Button } from '@/components/ui/button';
 import { FAMILY_LABELS, type Challenge, type ChallengeFamily } from '@/lib/engagement/challenges';

@@ -10,6 +10,10 @@ import { isUuid } from '@/lib/utils';
 
 export const runtime = 'nodejs';
 
+/** Derniers aperçus générés (mémoire du processus, quelques Mo au plus). */
+const previewCache = new Map<string, Buffer>();
+const PREVIEW_CACHE_SIZE = 12;
+
 /**
  * Bilan en PDF, rendu à partir de la version enregistrée (résultats figés et texte
  * de la version) : un ancien bilan se télécharge toujours à l'identique.
@@ -33,7 +37,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Version facile à lire : seulement validée, et seulement pour un bilan validé.
   const easyRead = complete && report.status === 'final' ? await latestValidatedEasyRead(supabase, report.id) : null;
 
-  const buffer = await renderToBuffer(
+  const inline = request.nextUrl.searchParams.get('apercu') === '1';
+  // Aperçu : le lecteur PDF du navigateur redemande souvent le même fichier (jusqu'à 3 fois). La génération
+  // coûte cher : on garde les derniers aperçus en mémoire, par version ET date de modification du bilan
+  // (les droits ont été vérifiés ci-dessus, à chaque requête).
+  const cacheKey = `${report.id}:${report.updatedAt}:${complete ? 'complet' : 'synthese'}`;
+  const cached = inline ? previewCache.get(cacheKey) : undefined;
+  const buffer =
+    cached ??
+    (await renderToBuffer(
     complete ? (
       <ReportDocument
         data={report.data}
@@ -45,8 +57,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     ) : (
       <SynthesisDocument data={report.data} content={report.content} options={report.options} meta={meta} />
     ),
-  );
-  await supabase.rpc('log_event', {
+  ));
+  if (inline && !cached) {
+    previewCache.set(cacheKey, buffer);
+    while (previewCache.size > PREVIEW_CACHE_SIZE) previewCache.delete(previewCache.keys().next().value!);
+  }
+  if (!cached) await supabase.rpc('log_event', {
     p_action: 'export.report_pdf',
     p_entity_type: 'participant',
     p_entity_id: report.participantId,
@@ -57,7 +73,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^A-Za-z0-9-]+/g, '-')
     .toLowerCase();
-  const inline = request.nextUrl.searchParams.get('apercu') === '1';
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/pdf',

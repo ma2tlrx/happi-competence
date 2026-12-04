@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Markdown } from '@/components/markdown';

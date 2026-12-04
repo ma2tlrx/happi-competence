@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice, ProvisionalBadge, Table, TableWrap, Td, Th, Tr, type BadgeVariant } from '@/components/ui/primitives';
 import { OUTCOME_KINDS, PROVISIONAL_OUTCOMES_NOTICE, situationLabel } from '@/lib/outcomes/labels';

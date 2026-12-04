@@ -1,5 +1,5 @@
 import { BellRing, CalendarClock, CalendarDays, GraduationCap, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import type { ReactNode } from 'react';
 
 import { PixelProgress } from '@/components/engagement/visuals';

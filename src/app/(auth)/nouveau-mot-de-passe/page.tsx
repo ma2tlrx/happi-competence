@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Notice } from '@/components/ui/primitives';
 import { getCurrentUser, homePathFor } from '@/lib/auth/session';

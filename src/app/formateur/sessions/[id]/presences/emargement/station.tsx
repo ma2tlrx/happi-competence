@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, CircleCheck, FileDown, Lock, Maximize, Minimize, PenLine } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 

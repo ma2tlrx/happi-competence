@@ -1,6 +1,6 @@
 import { ArrowLeft, BellRing, CalendarDays, Pencil } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
 
 import { SessionStatusBadge } from '@/components/passport/session-status';

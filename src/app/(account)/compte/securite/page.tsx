@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Badge, Card, CardBody, CardHeader, Notice, PageHeader } from '@/components/ui/primitives';
 import { requireUser } from '@/lib/auth/session';

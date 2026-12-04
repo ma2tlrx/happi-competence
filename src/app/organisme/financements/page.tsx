@@ -1,6 +1,6 @@
 import { HandCoins, ShieldAlert } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Badge, Card, CardBody, EmptyState, PageHeader, Table, TableWrap, Td, Th, Tr } from '@/components/ui/primitives';
 import { requireRole } from '@/lib/auth/session';

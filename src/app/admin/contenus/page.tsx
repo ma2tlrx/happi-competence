@@ -1,6 +1,6 @@
 import { ArrowRight, FileText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Card, CardBody, CardHeader, EmptyState, Notice, PageHeader, ProvisionalBadge } from '@/components/ui/primitives';
 import { requireRole } from '@/lib/auth/session';

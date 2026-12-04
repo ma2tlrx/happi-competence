@@ -34,11 +34,14 @@ export type CurrentUser = {
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  // getClaims vérifie la signature du jeton localement (clés asymétriques publiées par
-  // Supabase) et ne rappelle le serveur d'authentification que si nécessaire : le filtre
-  // d'entrée (src/proxy.ts) a déjà validé et rafraîchi la session auprès de ce serveur.
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const claims = claimsData?.claims;
+  // Le filtre d'entrée (src/proxy.ts) a déjà vérifié et rafraîchi la session (getClaims). Ici, on lit le jeton de la
+  // session SANS appel réseau : tant que le projet Supabase signe ses jetons avec l'ancien secret partagé (HS256),
+  // getClaims() rappelait le serveur d'authentification à chaque page, en plus du filtre d'entrée.
+  // Sûr : rien n'est accordé sur la foi de ce jeton seul. La lecture du compte ci-dessous (my_session_context, ou
+  // l'ancienne lecture en quatre requêtes) passe par la base, qui VÉRIFIE la signature et l'expiration du même jeton
+  // et ne renvoie rien sinon ; un jeton falsifié donne donc « non connecté ».
+  const { data: sessionData } = await supabase.auth.getSession();
+  const claims = sessionData.session ? decodeClaims(sessionData.session.access_token) : null;
   if (!claims?.sub) return null;
   const user = { id: claims.sub, user_metadata: (claims.user_metadata ?? {}) as Record<string, unknown> };
 
@@ -63,6 +66,20 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     mfa: { ...parseMfaStatus(mfaStatus, parseAssuranceLevel(claims.aal)), aal: parseAssuranceLevel(claims.aal) },
   };
 });
+
+type TokenClaims = { sub?: string; aal?: string; user_metadata?: unknown };
+
+/** Contenu d'un jeton JWT, sans vérification de signature (voir getCurrentUser : la base la vérifie). */
+function decodeClaims(token: string): TokenClaims | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as unknown;
+    return value && typeof value === 'object' ? (value as TokenClaims) : null;
+  } catch {
+    return null;
+  }
+}
 
 type SessionContext = {
   profile: { email: string; role: Role; first_name: string; last_name: string; phone: string | null; status: string; is_demo: boolean };

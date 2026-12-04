@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, CircleCheck, CirclePlay, ClipboardList, Hourglass, Pencil, Play, Plus, Trash2, Trophy, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 

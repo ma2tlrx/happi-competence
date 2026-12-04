@@ -2,7 +2,7 @@
 
 import { Check, Hourglass, Trophy, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';

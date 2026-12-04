@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { DrawCreate } from '@/components/jeux/dessin/draw-create';
 import { PageHeader } from '@/components/ui/primitives';

@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 

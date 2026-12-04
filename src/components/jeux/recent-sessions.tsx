@@ -1,7 +1,7 @@
 'use client';
 
 import { Gamepad2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/primitives';

@@ -1,6 +1,6 @@
 import { ArrowRight, Hourglass, Mail, MonitorSmartphone } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { PASSEPORT_FACTS } from '@/lib/passeport-numerique/meta';
 

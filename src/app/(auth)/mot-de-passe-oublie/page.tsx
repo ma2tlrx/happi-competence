@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ForgotPasswordForm } from '../auth-forms';
 import { AuthHeading } from '../auth-heading';

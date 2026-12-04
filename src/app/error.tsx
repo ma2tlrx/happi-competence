@@ -1,7 +1,7 @@
 'use client';
 
 import { RotateCcw } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';

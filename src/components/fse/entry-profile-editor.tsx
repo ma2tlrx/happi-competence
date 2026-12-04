@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { buttonClasses } from '@/components/ui/button';
 import { Badge, Card, CardBody, CardHeader, Notice } from '@/components/ui/primitives';

@@ -1,6 +1,6 @@
 import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { SessionStatusBadge } from '@/components/passport/session-status';
 import { LinkTabs, FilterSelect } from '@/components/ui/navigation';

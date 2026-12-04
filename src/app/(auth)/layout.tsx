@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Logo } from '@/components/brand/logo';
 import { siteConfig } from '@/config/site';

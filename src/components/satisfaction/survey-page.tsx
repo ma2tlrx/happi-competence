@@ -1,5 +1,5 @@
 import { ArrowLeft, MessageSquareHeart } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { PendingSurveysCard } from '@/components/satisfaction/pending-card';
 import { SurveyForm } from '@/components/satisfaction/survey-form';

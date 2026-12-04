@@ -1,7 +1,7 @@
 import { ArrowLeft, BellRing, CalendarDays, GraduationCap, Sparkle, UserCheck, Users } from 'lucide-react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
 
 import { PresenceLegend, PresenceTrail } from '@/components/organisme/presence';

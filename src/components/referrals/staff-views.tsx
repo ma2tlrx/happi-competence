@@ -1,5 +1,5 @@
 import { ArrowLeft, Inbox } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
 
 import { FilterSelect } from '@/components/ui/navigation';

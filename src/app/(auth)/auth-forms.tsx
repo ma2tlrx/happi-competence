@@ -1,7 +1,7 @@
 'use client';
 
 import { Eye, EyeOff } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
 
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton } from '@/components/ui/form';

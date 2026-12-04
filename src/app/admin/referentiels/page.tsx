@@ -1,6 +1,6 @@
 import { ArrowRight, Link2 } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Button } from '@/components/ui/button';
 import { Badge, Card, CardBody, CardHeader, Notice, PageHeader, ProvisionalBadge } from '@/components/ui/primitives';

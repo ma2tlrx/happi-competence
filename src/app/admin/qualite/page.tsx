@@ -1,6 +1,6 @@
 import { FileDown, Globe } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { PeriodFilter } from '@/components/quality/period-filter';
 import { DisableResultsButton, PublishResultsForm } from '@/components/quality/public-results-controls';

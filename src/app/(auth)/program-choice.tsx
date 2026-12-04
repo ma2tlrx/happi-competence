@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, MonitorSmartphone } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { PROGRAM_KIND_LABELS, PROGRAM_KINDS, programSlug, type ProgramKind } from '@/lib/programmes/kind';
 

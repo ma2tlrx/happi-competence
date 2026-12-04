@@ -3,7 +3,7 @@
 import { Bell, CircleUserRound, ExternalLink, GraduationCap, LogOut, Menu as MenuIcon, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { usePathname } from 'next/navigation';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 

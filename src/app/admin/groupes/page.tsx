@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { groupStatusBadge } from '@/components/trainer/labels';
 import { FilterSelect } from '@/components/ui/navigation';

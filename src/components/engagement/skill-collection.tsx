@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Tooltip } from '@/components/ui/overlays';
 import type { CollectionGroup } from '@/lib/engagement/journey';

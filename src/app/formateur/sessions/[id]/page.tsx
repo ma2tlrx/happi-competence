@@ -1,6 +1,6 @@
 import { ClipboardCheck, ClipboardPen, MonitorPlay } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { AttendanceBadge } from '@/components/passport/session-status';
 import { Avatar, Badge, Card, CardBody, CardHeader, EmptyState, ProvisionalBadge } from '@/components/ui/primitives';

@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { ReferralForm } from '@/components/referrals/referral-form';
 import { Card, EmptyState, PageHeader } from '@/components/ui/primitives';

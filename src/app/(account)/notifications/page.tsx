@@ -1,6 +1,6 @@
 import { Bell, CheckCheck } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { revalidatePath } from 'next/cache';
 
 import { Button } from '@/components/ui/button';

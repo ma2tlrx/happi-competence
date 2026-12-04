@@ -1,6 +1,6 @@
 import { ArrowLeft, UserCheck } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
 
 import { Badge, Card, CardBody, CardHeader, EmptyState, Notice, PageHeader, ProvisionalBadge, Table, TableWrap, Td, Th, Tr } from '@/components/ui/primitives';

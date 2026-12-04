@@ -1,6 +1,6 @@
 import { ArrowRight, Bug, CircleHelp, Palette, Smartphone } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { RecentSessions } from '@/components/jeux/recent-sessions';
 import { Button } from '@/components/ui/button';

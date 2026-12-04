@@ -1,6 +1,6 @@
 import { PencilLine } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { AttendanceBadge, SessionStatusBadge } from '@/components/passport/session-status';
 import { Button } from '@/components/ui/button';

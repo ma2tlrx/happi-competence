@@ -1,6 +1,6 @@
 import { ArrowLeft, ListChecks } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 import { redirect } from 'next/navigation';
 
 import { Card, EmptyState, Notice, PageHeader } from '@/components/ui/primitives';

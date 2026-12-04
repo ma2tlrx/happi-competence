@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/link';
 
 import { Card, EmptyState } from '@/components/ui/primitives';
 import { hasPermission } from '@/lib/auth/session';
