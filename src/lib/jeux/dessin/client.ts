@@ -14,13 +14,32 @@ export type { ApiResult, DrawView };
 const BASE = '/api/jeux/dessin/games';
 
 export type GameResponse = { game: DrawView; serverNow: number };
+type PolledResponse = { game?: DrawView; unchanged?: boolean; version?: number | null; serverNow: number };
+
+/** Dernier état reçu par partie : le serveur répond « inchangé » quand l'écran a déjà la version courante. */
+const lastSeen = new Map<string, { version: number; game: DrawView }>();
+
+async function getGame(id: string): Promise<ApiResult<GameResponse>> {
+  const seen = lastSeen.get(id);
+  const result = await call<PolledResponse>(`${BASE}/${id}${seen ? `?v=${seen.version}` : ''}`);
+  if (!result.ok) return result;
+  const { game, unchanged, version, serverNow } = result.data;
+  if (unchanged && seen) return { ok: true, data: { game: seen.game, serverNow } };
+  if (!game) {
+    lastSeen.delete(id);
+    return { ok: false, status: 0, error: 'Connexion lente : nouvelle tentative…' };
+  }
+  if (typeof version === 'number') lastSeen.set(id, { version, game });
+  else lastSeen.delete(id);
+  return { ok: true, data: { game, serverNow } };
+}
 export type CreateInput = { maxPlayers: number; difficulty: 'facile' | 'moyen' | 'difficile'; durationSec: number; questionMode: 'libre' | 'communicant' | 'oui_non'; rounds: number };
 export type ObservationRow = { id: string; playerId: string | null; round: number; behavior: string; tone: Tone; note: string | null; createdAt: string };
 
 export const dessinApi = {
   create: (input: CreateInput) => call<{ gameId: string; code: string }>(BASE, { method: 'POST', body: input }),
   lookup: (code: string) => call<GameResponse>(`${BASE}?code=${encodeURIComponent(code)}`),
-  get: (id: string) => call<GameResponse>(`${BASE}/${id}`),
+  get: getGame,
   join: (id: string, nickname: string, trial: boolean) => call<{ playerId: string; nickname: string; trial: boolean }>(`${BASE}/${id}/join`, { method: 'POST', body: { nickname, trial } }),
   start: (id: string, communicatorId: string) => call<GameResponse>(`${BASE}/${id}/start`, { method: 'POST', body: { communicatorId } }),
   assign: (id: string, assignment: Record<string, DrawColor[]>, reassignments: number) => call<GameResponse>(`${BASE}/${id}/assign`, { method: 'POST', body: { assignment, reassignments } }),

@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/server';
  * double authentification) n'est refaite que pour un cas rare (administrateur qui n'est ni propriétaire ni joueur). Toutes les
  * actions (POST) gardent, elles, les contrôles complets.
  */
-export async function GET(_request: Request, context: Params<'id'>) {
+export async function GET(request: Request, context: Params<'id'>) {
   await connection();
   const id = await uuidParam(context, 'id');
   if (!id) return error('Partie introuvable', 404);
@@ -43,7 +43,12 @@ export async function GET(_request: Request, context: Params<'id'>) {
     if (!kind) return error('Partie introuvable', 404);
 
     const state = await settleDraw(id, game.state);
-    return json({ game: viewFor(state, kind), serverNow: Date.now() });
+    // L'écran a déjà cette version (« ?v= ») : rien à renvoyer. Pendant la révélation, l'état contient tous les traits
+    // (jusqu'à environ 1 Mo) : sans ce contrôle, chaque écran le retéléchargeait toutes les 2 secondes.
+    const version = state === game.state ? game.version : null;
+    const known = Number(new URL(request.url).searchParams.get('v'));
+    if (version !== null && known === version) return json({ unchanged: true, version, serverNow: Date.now() });
+    return json({ game: viewFor(state, kind), version, serverNow: Date.now() });
   } catch (cause) {
     return serverError('dessin GET', cause);
   }

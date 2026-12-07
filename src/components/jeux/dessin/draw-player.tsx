@@ -234,7 +234,8 @@ function DrawerScreen({ gameId, game, clock }: { gameId: string; game: DrawView;
   // Sauvegarde régulière : rien n'est perdu si l'écran se ferme ou si la connexion saute.
   useEffect(() => {
     if (finished) return;
-    const timer = window.setInterval(() => { if (dirty.current) void save(false); }, 4000);
+    // Sauvegarde de secours : les traits ne sont montrés qu'à la révélation (envoi final), inutile de réécrire plus souvent.
+    const timer = window.setInterval(() => { if (dirty.current) void save(false); }, 12000);
     const leave = () => {
       const snapshot = canvas.current?.snapshot();
       if (snapshot && dirty.current) sendStrokesOnLeave(gameId, snapshot.strokes, snapshot.stats);
