@@ -30,7 +30,7 @@ import { formatClock, useRemainingSeconds, useServerClock } from './use-clock';
 export function DrawPlayer({ gameId, trial }: { gameId: string; trial: boolean }) {
   const clock = useServerClock();
   const { data: game, error, setData, refresh } = usePolledResource<DrawView>(
-    () => dessinApi.get(gameId).then((result) => {
+    () => dessinApi.getAsPlayer(gameId).then((result) => {
       if (!result.ok) return result;
       clock.sync(result.data.serverNow);
       return { ok: true as const, data: result.data.game };

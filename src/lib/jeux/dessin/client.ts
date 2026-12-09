@@ -19,18 +19,24 @@ type PolledResponse = { game?: DrawView; unchanged?: boolean; version?: number |
 /** Dernier état reçu par partie : le serveur répond « inchangé » quand l'écran a déjà la version courante. */
 const lastSeen = new Map<string, { version: number; game: DrawView }>();
 
-async function getGame(id: string): Promise<ApiResult<GameResponse>> {
-  const seen = lastSeen.get(id);
-  const result = await call<PolledResponse>(`${BASE}/${id}${seen ? `?v=${seen.version}` : ''}`);
+async function getGame(id: string, asPlayer = false): Promise<ApiResult<GameResponse>> {
+  // Un animateur peut aussi être joueur de sa partie (essai) : l'écran joueur demande explicitement la vue joueur.
+  const key = asPlayer ? `${id}:player` : id;
+  const seen = lastSeen.get(key);
+  const query = new URLSearchParams();
+  if (asPlayer) query.set('as', 'player');
+  if (seen) query.set('v', String(seen.version));
+  const qs = query.toString();
+  const result = await call<PolledResponse>(`${BASE}/${id}${qs ? `?${qs}` : ''}`);
   if (!result.ok) return result;
   const { game, unchanged, version, serverNow } = result.data;
   if (unchanged && seen) return { ok: true, data: { game: seen.game, serverNow } };
   if (!game) {
-    lastSeen.delete(id);
+    lastSeen.delete(key);
     return { ok: false, status: 0, error: 'Connexion lente : nouvelle tentative…' };
   }
-  if (typeof version === 'number') lastSeen.set(id, { version, game });
-  else lastSeen.delete(id);
+  if (typeof version === 'number') lastSeen.set(key, { version, game });
+  else lastSeen.delete(key);
   return { ok: true, data: { game, serverNow } };
 }
 export type CreateInput = { maxPlayers: number; difficulty: 'facile' | 'moyen' | 'difficile'; durationSec: number; questionMode: 'libre' | 'communicant' | 'oui_non'; rounds: number };
@@ -39,7 +45,8 @@ export type ObservationRow = { id: string; playerId: string | null; round: numbe
 export const dessinApi = {
   create: (input: CreateInput) => call<{ gameId: string; code: string }>(BASE, { method: 'POST', body: input }),
   lookup: (code: string) => call<GameResponse>(`${BASE}?code=${encodeURIComponent(code)}`),
-  get: getGame,
+  get: (id: string) => getGame(id),
+  getAsPlayer: (id: string) => getGame(id, true),
   join: (id: string, nickname: string, trial: boolean) => call<{ playerId: string; nickname: string; trial: boolean }>(`${BASE}/${id}/join`, { method: 'POST', body: { nickname, trial } }),
   start: (id: string, communicatorId: string) => call<GameResponse>(`${BASE}/${id}/start`, { method: 'POST', body: { communicatorId } }),
   assign: (id: string, assignment: Record<string, DrawColor[]>, reassignments: number) => call<GameResponse>(`${BASE}/${id}/assign`, { method: 'POST', body: { assignment, reassignments } }),
