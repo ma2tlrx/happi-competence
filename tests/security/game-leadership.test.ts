@@ -199,11 +199,37 @@ describe('places, événements, indicateurs et relevés', () => {
   });
 });
 
-describe('purge des postes', () => {
+describe('purges', () => {
   it('est réservée au serveur', async () => {
     expect((await trainerA.rpc('purge_expired_leadership_devices')).error).not.toBeNull();
     expect((await service.rpc('purge_expired_leadership_devices')).error).toBeNull();
     expect((await trainerA.rpc('purge_old_game_leadership')).error).not.toBeNull();
+  });
+
+  it('supprime les parties de plus de 24 mois avec leurs places, et garde les récentes', async () => {
+    const old = await service
+      .from('game_leadership_games')
+      .insert({
+        owner_id: f.accounts.trainerA.id, code: newCode(6), scenario_id: 'atelier-standard', scenario_version: '1.0', game_version: '0.1.0',
+        created_at: new Date(Date.now() - 25 * 30 * 24 * 3_600_000).toISOString(),
+      })
+      .select('id')
+      .single();
+    expect(old.error).toBeNull();
+    const oldId = old.data!.id;
+    const seat = await service.from('game_leadership_players').insert({
+      game_id: oldId, slot: 1, ticket_expires_at: soon(600_000), claimed_at: new Date().toISOString(), kind: 'participant',
+      user_id: f.accounts.participantA.id, participant_id: f.participantA, nickname: 'Ancien',
+    });
+    expect(seat.error).toBeNull();
+
+    expect((await service.rpc('purge_old_game_leadership', { p_retention: '7 days' })).error?.code).toBe('22023');
+    const purged = await service.rpc('purge_old_game_leadership');
+    expect(purged.error).toBeNull();
+    expect(purged.data).toBeGreaterThanOrEqual(1);
+    expect(((await service.from('game_leadership_games').select('id').eq('id', oldId)).data ?? []).length).toBe(0);
+    expect(((await service.from('game_leadership_players').select('id').eq('game_id', oldId)).data ?? []).length).toBe(0);
+    expect(((await service.from('game_leadership_games').select('id').eq('id', gameId)).data ?? []).length).toBe(1);
   });
 });
 

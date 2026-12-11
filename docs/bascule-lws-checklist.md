@@ -41,7 +41,7 @@ Le paquet est prêt et **testé sur Node 22.23.4** (la version proposée par LWS
    - `CRON_SECRET`, `PASSPORT_SHARE_SECRET`, `RATE_LIMIT_SECRET` (chaînes aléatoires longues, distinctes)
    - e-mails (voir D) et, si utilisé, `OPENROUTER_API_KEY`
 5. [ ] 👤 Cliquer **Restart**, ouvrir l’adresse, puis `…/api/health` : doit répondre `ok` (base de données joignable).
-6. [ ] 👤 cPanel › **Tâches cron** : une fois par jour, appeler `/api/cron/rappels` avec l’en-tête d’autorisation (commande exacte dans `docs/hebergement-lws.md` §5).
+6. [ ] 👤 cPanel › **Tâches cron** : une fois par jour, appeler `/api/cron/rappels`, et chaque nuit `/api/cron/purges`, avec l’en-tête d’autorisation (commandes exactes dans `docs/hebergement-lws.md` §5).
 7. [ ] 👤 Optionnel : une sonde de disponibilité externe (UptimeRobot, gratuit) sur `/api/health` toutes les 5 minutes, pour limiter les mises en veille de Passenger.
 
 ## D. E-mails de l’application

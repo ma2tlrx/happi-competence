@@ -47,8 +47,10 @@ Page joueur : `/jouer/leadership?t=<ticket>`. Fiche participant (formateurs) : s
 bilan) » — indicateurs des manches où la personne était Chef, avec leur confiance, et relevés de l'animateur.
 Invités : aucune place côté serveur ; leurs événements gardent un identifiant local sans lien avec une personne.
 
-Migration : `supabase/migrations/20261211100000_game_leadership_play.sql` (purge 24 mois :
-`purge_old_game_leadership()`, à planifier ; ligne T13 du registre des traitements à rédiger).
+Migration : `supabase/migrations/20261211100000_game_leadership_play.sql`. Conservation (registre des
+traitements, T13) : purge quotidienne par la tâche planifiée `/api/cron/purges` (`vercel.json`, 3 h 30 UTC ; sur
+LWS, tâche cron de `docs/hebergement-lws.md` §5) : parties de plus de 24 mois avec tout ce qui en dépend
+(`purge_old_game_leadership()`) et postes inutiles (`purge_expired_leadership_devices()`).
 
 ## Vérifications
 - Tests unitaires : `src/lib/jeux/leadership/*.test.ts`.

@@ -112,6 +112,12 @@ Tâche, chaque jour à 17 h 07 (heure du serveur, Paris) :
 7 17 * * * curl -fsS --max-time 280 -H @$HOME/.happi-cron-header https://app.votre-domaine.fr/api/cron/rappels > /dev/null
 ```
 
+Seconde tâche, chaque nuit à 4 h 37 : purges de conservation (jeu HAPPI Leadership, registre T13) :
+
+```
+37 4 * * * curl -fsS --max-time 120 -H @$HOME/.happi-cron-header https://app.votre-domaine.fr/api/cron/purges > /dev/null
+```
+
 Réponse attendue : `{"ok":true,…}` ; 401 si le secret ne correspond pas. Si la
 version de `curl` du serveur refuse `-H @fichier` (curl < 7.55), utilisez
 `-H "Authorization: Bearer …"` directement dans la tâche.
