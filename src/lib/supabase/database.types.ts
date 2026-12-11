@@ -2015,6 +2015,7 @@ export type Database = {
       game_leadership_games: {
         Row: {
           code: string
+          announced_events: number | null
           created_at: string
           device_id: string | null
           finished_at: string | null
@@ -2024,10 +2025,13 @@ export type Database = {
           scenario_id: string
           scenario_version: string
           status: string
+          upload_expires_at: string | null
+          upload_token_hash: string | null
         }
         ComputedFields: never
         Insert: {
           code: string
+          announced_events?: number | null
           created_at?: string
           device_id?: string | null
           finished_at?: string | null
@@ -2037,9 +2041,12 @@ export type Database = {
           scenario_id: string
           scenario_version: string
           status?: string
+          upload_expires_at?: string | null
+          upload_token_hash?: string | null
         }
         Update: {
           code?: string
+          announced_events?: number | null
           created_at?: string
           device_id?: string | null
           finished_at?: string | null
@@ -2049,6 +2056,8 @@ export type Database = {
           scenario_id?: string
           scenario_version?: string
           status?: string
+          upload_expires_at?: string | null
+          upload_token_hash?: string | null
         }
         Relationships: [
           {
@@ -2061,6 +2070,239 @@ export type Database = {
             foreignKeyName: "game_leadership_games_owner_id_fkey"
             columns: ["owner_id"]
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_leadership_events: {
+        Row: {
+          event_id: string
+          event_type: string
+          game_id: string
+          game_time: number
+          payload: NonNullable<Json>
+          player_ref: string
+          received_at: string
+          round_index: number
+          sequence: number
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          event_type: string
+          game_id: string
+          game_time: number
+          payload: NonNullable<Json>
+          player_ref: string
+          received_at?: string
+          round_index: number
+          sequence: number
+        }
+        Update: {
+          event_id?: string
+          event_type?: string
+          game_id?: string
+          game_time?: number
+          payload?: NonNullable<Json>
+          player_ref?: string
+          received_at?: string
+          round_index?: number
+          sequence?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_events_game_id_fkey"
+            columns: ["game_id"]
+            referencedRelation: "game_leadership_games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_leadership_observations: {
+        Row: {
+          behaviour: string
+          comment: string
+          criterion: string
+          game_id: string
+          level: string
+          observation_id: string
+          observed_at: string
+          participant_id: string
+          player_ref: string
+          received_at: string
+          recorded_by: string | null
+          role: string
+          round_index: number
+        }
+        ComputedFields: never
+        Insert: {
+          behaviour?: string
+          comment?: string
+          criterion: string
+          game_id: string
+          level: string
+          observation_id: string
+          observed_at: string
+          participant_id: string
+          player_ref: string
+          received_at?: string
+          recorded_by?: string | null
+          role: string
+          round_index: number
+        }
+        Update: {
+          behaviour?: string
+          comment?: string
+          criterion?: string
+          game_id?: string
+          level?: string
+          observation_id?: string
+          observed_at?: string
+          participant_id?: string
+          player_ref?: string
+          received_at?: string
+          recorded_by?: string | null
+          role?: string
+          round_index?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_observations_game_id_fkey"
+            columns: ["game_id"]
+            referencedRelation: "game_leadership_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_observations_participant_id_fkey"
+            columns: ["participant_id"]
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_observations_recorded_by_fkey"
+            columns: ["recorded_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_leadership_players: {
+        Row: {
+          claimed_at: string | null
+          created_at: string
+          game_id: string
+          id: string
+          kind: string | null
+          nickname: string | null
+          participant_id: string | null
+          player_ref: string
+          released_at: string | null
+          slot: number
+          ticket_expires_at: string
+          ticket_hash: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string | null
+          created_at?: string
+          game_id: string
+          id?: string
+          kind?: string | null
+          nickname?: string | null
+          participant_id?: string | null
+          player_ref?: string
+          released_at?: string | null
+          slot: number
+          ticket_expires_at: string
+          ticket_hash?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          claimed_at?: string | null
+          created_at?: string
+          game_id?: string
+          id?: string
+          kind?: string | null
+          nickname?: string | null
+          participant_id?: string | null
+          player_ref?: string
+          released_at?: string | null
+          slot?: number
+          ticket_expires_at?: string
+          ticket_hash?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_players_game_id_fkey"
+            columns: ["game_id"]
+            referencedRelation: "game_leadership_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_players_participant_id_fkey"
+            columns: ["participant_id"]
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_players_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_leadership_results: {
+        Row: {
+          event_count: number
+          game_id: string
+          id: string
+          kpi_version: string
+          leader_ref: string
+          participant_id: string
+          received_at: string
+          report: NonNullable<Json>
+          round_index: number
+          round_quality: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_count: number
+          game_id: string
+          id?: string
+          kpi_version: string
+          leader_ref: string
+          participant_id: string
+          received_at?: string
+          report: NonNullable<Json>
+          round_index: number
+          round_quality: string
+        }
+        Update: {
+          event_count?: number
+          game_id?: string
+          id?: string
+          kpi_version?: string
+          leader_ref?: string
+          participant_id?: string
+          received_at?: string
+          report?: NonNullable<Json>
+          round_index?: number
+          round_quality?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_results_game_id_fkey"
+            columns: ["game_id"]
+            referencedRelation: "game_leadership_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_results_participant_id_fkey"
+            columns: ["participant_id"]
+            referencedRelation: "participants"
             referencedColumns: ["id"]
           },
         ]
@@ -5571,6 +5813,7 @@ export type Database = {
       my_session_context: { Args: Record<PropertyKey, never>; Returns: Json }
       purge_expired_draw_games: { Args: Record<PropertyKey, never>; Returns: number }
       purge_expired_leadership_devices: { Args: Record<PropertyKey, never>; Returns: number }
+      purge_old_game_leadership: { Args: { p_retention?: string }; Returns: number }
       purge_old_game_draw_observations: { Args: { p_retention?: string }; Returns: number }
       rate_limit_hit: {
         Args: {

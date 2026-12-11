@@ -26,12 +26,31 @@ Tables (`supabase/migrations/20261211090000_game_leadership.sql`) : `game_leader
 `game_leadership_games` (lecture : animateur propriétaire et administrateur). Journal : approbation, révocation,
 création de partie (identifiants seulement). Purge : `purge_expired_leadership_devices()`.
 
-## À faire (lots suivants)
-- Places des joueurs (tickets QR, `/jouer/leadership`, `playerRef` propre à la partie), invités sans donnée serveur.
-- Envoi des événements (lots idempotents), des indicateurs par manche, clôture ; jeton d'envoi différé.
-- Grille de l'animateur, affichage formateur sur la fiche participant, conservation 24 mois, ligne T13 du registre.
+## Lots 2 et 3 : joueurs, données, fiche participant
+
+| Route | Appelant | Rôle |
+| --- | --- | --- |
+| `GET /api/jeux/leadership/games/[id]/slots` | jeu (jeton du poste) | places : `waiting` / `joined`, `playerRef`, pseudo — jamais d'identité |
+| `POST …/games/[id]/slots/[1-4]/ticket` | jeu | ticket à usage unique (10 min) → `joinUrl` à afficher en QR |
+| `DELETE …/games/[id]/slots/[1-4]` | jeu | libère la place |
+| `POST /api/jeux/leadership/tickets/claim` | joueur connecté (cookies) | `{ ticket, nickname }` ; participant ou animateur (essai) |
+| `POST …/games/[id]/events` | jeu (jeton du poste ou jeton d'envoi) | 1 à 200 événements, idempotent, `accepted` = event_id conservés |
+| `DELETE …/games/[id]/rounds/[r]/events` | jeu | manche rejouée après interruption |
+| `PUT …/games/[id]/rounds/[r]/results` | jeu | rapport de manche ; conservé seulement si le Chef est un participant HAPPI |
+| `POST …/games/[id]/observations` | jeu | grille de l'animateur ; conservée seulement pour les participants HAPPI |
+| `POST …/games/[id]/finish` | jeu | clôture, `{ received, announced, complete }` |
+
+`POST /games` renvoie aussi un **jeton d'envoi** (7 jours) limité aux données de cette partie : le jeu finit
+d'envoyer sa file après l'expiration du poste (12 h) ou une coupure réseau.
+
+Page joueur : `/jouer/leadership?t=<ticket>`. Fiche participant (formateurs) : section « HAPPI Leadership (hors
+bilan) » — indicateurs des manches où la personne était Chef, avec leur confiance, et relevés de l'animateur.
+Invités : aucune place côté serveur ; leurs événements gardent un identifiant local sans lien avec une personne.
+
+Migration : `supabase/migrations/20261211100000_game_leadership_play.sql` (purge 24 mois :
+`purge_old_game_leadership()`, à planifier ; ligne T13 du registre des traitements à rédiger).
 
 ## Vérifications
-- Tests unitaires : `src/lib/jeux/leadership/pairing.test.ts`.
+- Tests unitaires : `src/lib/jeux/leadership/*.test.ts`.
 - Tests de sécurité (pile locale Docker, `npm run db:start`) : `tests/security/game-leadership.test.ts`.
 - Types : `database.types.ts` complété à la main pour les deux tables ; à régénérer depuis la pile locale.

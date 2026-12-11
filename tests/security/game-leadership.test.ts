@@ -1,8 +1,13 @@
 /**
- * Jeu HAPPI Leadership, lot 1 (postes appairés, parties) : aucun accès client aux postes (empreintes de jetons),
- * parties lisibles par leur animateur et l'administrateur seulement, aucune écriture côté client, contraintes de
- * forme, purge réservée au serveur, journal d'activité sans secret.
+ * Jeu HAPPI Leadership : aucun accès client aux postes (empreintes de jetons) ni aux places (lien joueur → personne),
+ * parties et événements lisibles par leur animateur et l'administrateur, indicateurs et relevés par les formateurs
+ * du participant (jamais le participant ni l'organisme), aucune écriture côté client, contraintes de forme, purges
+ * réservées au serveur, journal sans secret, et aucun module hors liste blanche (bilan, passeport…) ne lit ces tables.
  */
+import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { newCode, newSecret, newUserCode, secretHash } from '@/lib/jeux/leadership/pairing';
@@ -119,9 +124,113 @@ describe('parties', () => {
   });
 });
 
+describe('places, événements, indicateurs et relevés', () => {
+  const playerRef = randomUUID();
+
+  beforeAll(async () => {
+    const player = await service.from('game_leadership_players').insert({
+      game_id: gameId,
+      slot: 1,
+      player_ref: playerRef,
+      ticket_expires_at: soon(600_000),
+      claimed_at: new Date().toISOString(),
+      kind: 'participant',
+      user_id: f.accounts.participantA.id,
+      participant_id: f.participantA,
+      nickname: 'Sam',
+    });
+    expect(player.error).toBeNull();
+    const event = await service.from('game_leadership_events').insert({
+      event_id: randomUUID(), game_id: gameId, round_index: 0, sequence: 0, event_type: 'ROUND_STARTED', player_ref: '', game_time: 0, payload: { event_type: 'ROUND_STARTED' },
+    });
+    expect(event.error).toBeNull();
+    const result = await service.from('game_leadership_results').insert({
+      game_id: gameId, round_index: 0, leader_ref: playerRef, participant_id: f.participantA, kpi_version: 'kpi-0.7', round_quality: 'ok', event_count: 1, report: { kpis: [] },
+    });
+    expect(result.error).toBeNull();
+    const observation = await service.from('game_leadership_observations').insert({
+      observation_id: randomUUID(), game_id: gameId, round_index: 0, player_ref: playerRef, participant_id: f.participantA, recorded_by: f.accounts.trainerA.id,
+      role: 'leader', criterion: 'stays_calm', level: 'often', comment: 'Note libre', observed_at: new Date().toISOString(),
+    });
+    expect(observation.error).toBeNull();
+  });
+
+  it('les places (lien vers la personne) ne sont lisibles par aucun compte', async () => {
+    for (const [name, client] of [['animateur', trainerA], ['administrateur', admin], ['participant', participant]] as const) {
+      const read = await client.from('game_leadership_players').select('participant_id').eq('game_id', gameId);
+      expect(read.error !== null || (read.data ?? []).length === 0, name).toBe(true);
+    }
+  });
+
+  it('les événements : animateur de la partie et administrateur seulement', async () => {
+    expect(((await trainerA.from('game_leadership_events').select('event_id').eq('game_id', gameId)).data ?? []).length).toBe(1);
+    expect(((await admin.from('game_leadership_events').select('event_id').eq('game_id', gameId)).data ?? []).length).toBe(1);
+    for (const [name, client] of [['autre formateur', trainerB], ['participant', participant], ['organisme', organisme]] as const) {
+      expect(((await client.from('game_leadership_events').select('event_id').eq('game_id', gameId)).data ?? []).length, name).toBe(0);
+    }
+  });
+
+  it('indicateurs et relevés : formateurs du participant et administrateur, jamais le participant ni l’organisme', async () => {
+    for (const table of ['game_leadership_results', 'game_leadership_observations'] as const) {
+      expect(((await trainerA.from(table).select('participant_id').eq('participant_id', f.participantA)).data ?? []).length, table).toBe(1);
+      expect(((await admin.from(table).select('participant_id').eq('participant_id', f.participantA)).data ?? []).length, table).toBe(1);
+      for (const [name, client] of [['autre formateur', trainerB], ['participant', participant], ['organisme', organisme], ['anonyme', anonymous()]] as const) {
+        const read = await client.from(table).select('participant_id').eq('participant_id', f.participantA);
+        expect(read.error !== null || (read.data ?? []).length === 0, `${table} ${name}`).toBe(true);
+      }
+    }
+  });
+
+  it('aucune écriture côté client', async () => {
+    for (const table of ['game_leadership_events', 'game_leadership_results', 'game_leadership_observations', 'game_leadership_players'] as const) {
+      const remove = await trainerA.from(table).delete().eq('game_id', gameId).select('game_id');
+      expect(remove.error !== null || (remove.data ?? []).length === 0, table).toBe(true);
+    }
+  });
+
+  it('un même participant ne prend pas deux places actives d’une partie', async () => {
+    const twice = await service.from('game_leadership_players').insert({
+      game_id: gameId, slot: 2, ticket_expires_at: soon(600_000), claimed_at: new Date().toISOString(), kind: 'participant',
+      user_id: f.accounts.participantA.id, participant_id: f.participantA, nickname: 'Sam',
+    });
+    expect(twice.error?.code).toBe('23505');
+  });
+});
+
 describe('purge des postes', () => {
   it('est réservée au serveur', async () => {
     expect((await trainerA.rpc('purge_expired_leadership_devices')).error).not.toBeNull();
     expect((await service.rpc('purge_expired_leadership_devices')).error).toBeNull();
+    expect((await trainerA.rpc('purge_old_game_leadership')).error).not.toBeNull();
+  });
+});
+
+describe('hors bilan, passeport, CV, impact et exports financeurs', () => {
+  const ALLOWED = [
+    'src/lib/jeux/leadership/',
+    'src/components/jeux/leadership/',
+    'src/app/api/jeux/leadership/',
+    'src/lib/supabase/database.types.ts',
+    'src/lib/audit-labels.ts',
+    'src/lib/security/rate-limit-core.ts', // nom de la limite de débit, pas une table
+  ];
+
+  function walk(dir: string, out: string[] = []): string[] {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full, out);
+      else if (/\.(ts|tsx|mjs|js)$/.test(name)) out.push(full);
+    }
+    return out;
+  }
+
+  it('aucun fichier hors liste blanche ne lit les tables game_leadership_*', () => {
+    const root = process.cwd();
+    const offenders = walk(join(root, 'src'))
+      .map((file) => relative(root, file).split(sep).join('/'))
+      .filter((file) => !/\.test\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(root, file), 'utf8').includes('game_leadership_'))
+      .filter((file) => !ALLOWED.some((allowed) => file.startsWith(allowed)));
+    expect(offenders).toEqual([]);
   });
 });

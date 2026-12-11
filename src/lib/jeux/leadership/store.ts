@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { Db } from '../data';
 
-import { DEVICE_TOKEN_TTL_MS, newCode, newSecret, newUserCode, PAIRING_TTL_MS, secretHash } from './pairing';
+import { DEVICE_TOKEN_TTL_MS, newCode, newSecret, newUserCode, PAIRING_TTL_MS, secretHash, UPLOAD_TOKEN_TTL_MS } from './pairing';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -60,7 +60,10 @@ export async function issueToken(db: Db, deviceId: string, now: number): Promise
 export async function createGame(
   db: Db,
   input: { ownerId: string; deviceId: string; scenarioId: string; scenarioVersion: string; gameVersion: string },
-): Promise<{ gameId: string; code: string } | null> {
+): Promise<{ gameId: string; code: string; uploadToken: string; uploadExpiresAt: string } | null> {
+  // Jeton d'envoi de cette partie seulement : permet de finir l'envoi des données après l'expiration du poste (12 h).
+  const uploadToken = newSecret();
+  const uploadExpiresAt = new Date(Date.now() + UPLOAD_TOKEN_TTL_MS).toISOString();
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const code = newCode(6);
     const { data, error } = await db
@@ -72,10 +75,12 @@ export async function createGame(
         scenario_id: input.scenarioId,
         scenario_version: input.scenarioVersion,
         game_version: input.gameVersion,
+        upload_token_hash: secretHash(uploadToken),
+        upload_expires_at: uploadExpiresAt,
       })
       .select('id')
       .single();
-    if (!error) return { gameId: data.id, code };
+    if (!error) return { gameId: data.id, code, uploadToken, uploadExpiresAt };
     if (error.code !== UNIQUE_VIOLATION) throw error;
   }
   return null;

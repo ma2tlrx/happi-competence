@@ -9,6 +9,10 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 /** Durée de validité d'un jeton d'appareil (une séance d'atelier). */
 export const DEVICE_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+/** Durée de validité du jeton d'envoi d'une partie (envoi différé après une coupure réseau). */
+export const UPLOAD_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Durée de validité d'un ticket de place (QR code affiché par le jeu pour un joueur). */
+export const TICKET_TTL_MS = 10 * 60 * 1000;
 /** Intervalle conseillé au jeu entre deux demandes de jeton pendant l'appairage, en secondes. */
 export const PAIRING_POLL_SECONDS = 2;
 
