@@ -1959,6 +1959,112 @@ export type Database = {
           },
         ]
       }
+      game_leadership_devices: {
+        Row: {
+          approved_at: string | null
+          created_at: string
+          device_code_hash: string
+          expires_at: string | null
+          id: string
+          last_used_at: string | null
+          owner_id: string | null
+          pairing_expires_at: string
+          revoked_at: string | null
+          token_hash: string | null
+          token_issued_at: string | null
+          user_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          created_at?: string
+          device_code_hash: string
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          owner_id?: string | null
+          pairing_expires_at: string
+          revoked_at?: string | null
+          token_hash?: string | null
+          token_issued_at?: string | null
+          user_code: string
+        }
+        Update: {
+          approved_at?: string | null
+          created_at?: string
+          device_code_hash?: string
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          owner_id?: string | null
+          pairing_expires_at?: string
+          revoked_at?: string | null
+          token_hash?: string | null
+          token_issued_at?: string | null
+          user_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_devices_owner_id_fkey"
+            columns: ["owner_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_leadership_games: {
+        Row: {
+          code: string
+          created_at: string
+          device_id: string | null
+          finished_at: string | null
+          game_version: string
+          id: string
+          owner_id: string
+          scenario_id: string
+          scenario_version: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          device_id?: string | null
+          finished_at?: string | null
+          game_version: string
+          id?: string
+          owner_id: string
+          scenario_id: string
+          scenario_version: string
+          status?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          device_id?: string | null
+          finished_at?: string | null
+          game_version?: string
+          id?: string
+          owner_id?: string
+          scenario_id?: string
+          scenario_version?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_leadership_games_device_id_fkey"
+            columns: ["device_id"]
+            referencedRelation: "game_leadership_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_leadership_games_owner_id_fkey"
+            columns: ["owner_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_draw_observations: {
         Row: {
           behavior: string | null
@@ -5464,6 +5570,7 @@ export type Database = {
       purge_expired_games: { Args: Record<PropertyKey, never>; Returns: Json }
       my_session_context: { Args: Record<PropertyKey, never>; Returns: Json }
       purge_expired_draw_games: { Args: Record<PropertyKey, never>; Returns: number }
+      purge_expired_leadership_devices: { Args: Record<PropertyKey, never>; Returns: number }
       purge_old_game_draw_observations: { Args: { p_retention?: string }; Returns: number }
       rate_limit_hit: {
         Args: {

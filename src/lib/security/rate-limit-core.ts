@@ -38,6 +38,9 @@ export const RATE_LIMITS = {
   'game_join.ip': { limit: 150, windowSeconds: 10 * 60 },
   // Actions en cours de partie (réponse, vote, rôle) : une réponse par question et par joueur.
   'game_play.ip': { limit: 1500, windowSeconds: 10 * 60 },
+  // Jeu HAPPI Leadership (PC d'atelier) : demandes d'appairage et échanges du secret contre un jeton. Le jeu interroge
+  // toutes les 2 s pendant au plus 10 min (300 appels) ; quelques PC par salle derrière une même adresse.
+  'game_leadership_device.ip': { limit: 2000, windowSeconds: 10 * 60 },
   // Relance d'une personne absente (espace organisme) : un e-mail par relance, une relance par absence.
   'absence_followup.user': { limit: 30, windowSeconds: 10 * 60 },
 } as const satisfies Record<string, RateLimitRule>;
@@ -53,6 +56,7 @@ export type RateLimitScope =
   | 'verify'
   | 'game_join'
   | 'game_play'
+  | 'game_leadership_device'
   | 'absence_followup';
 export type RateLimitSubject = 'ip' | 'email' | 'user';
 
@@ -66,6 +70,7 @@ const SCOPE_MESSAGES: Record<RateLimitScope, string> = {
   verify: 'Trop de vérifications depuis cette connexion. Patientez {delai} avant de réessayer.',
   game_join: 'Trop de tentatives pour rejoindre une partie depuis cette connexion. Patientez {delai} avant de réessayer.',
   game_play: 'Trop d’actions en peu de temps depuis cette connexion. Patientez {delai} avant de réessayer.',
+  game_leadership_device: 'Trop de demandes d’appairage depuis cette connexion. Patientez {delai} avant de réessayer.',
   absence_followup: 'Vous avez envoyé beaucoup de relances en peu de temps. Patientez {delai} avant de réessayer.',
 };
 
