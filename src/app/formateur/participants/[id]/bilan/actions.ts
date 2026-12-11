@@ -13,7 +13,7 @@ import { generateReportContent } from '@/lib/report/ai';
 import { listRomeFiches, loadChosenCareerPath, searchRomeFiches, type RomeFicheOption } from '@/lib/career-paths/load';
 import type { ChosenCareerPath } from '@/lib/career-paths/model';
 import { checkContent, reportContentSchema, reportOptionsSchema, type ReportContent } from '@/lib/report/content';
-import { computeReportData, getReport } from '@/lib/report/load';
+import { computeReportData, getReport, loadReportAspirations } from '@/lib/report/load';
 import { REPORT_ENGINE_VERSION } from '@/lib/report/model';
 
 const uuid = z.string().uuid();
@@ -31,7 +31,9 @@ async function writeWithAi(reportId: string): Promise<{ ok: boolean; message: st
   const report = await getReport(supabase, reportId);
   if (!report) return { ok: false, message: 'Bilan introuvable.' };
   if (report.status !== 'draft') return { ok: false, message: 'Ce bilan est validé : créez une nouvelle version pour le réécrire.' };
-  const result = await generateReportContent(report.data, report.options);
+  // Brouillon antérieur à bilan-1.2 : le questionnaire d'accueil est relu pour orienter les propositions.
+  const data = report.data.aspirations === undefined ? { ...report.data, aspirations: await loadReportAspirations(supabase, report.participantId) } : report.data;
+  const result = await generateReportContent(data, report.options);
   if (!result.ok) {
     const details = result.issues?.length ? ` (${result.issues.slice(0, 3).map((issue) => issue.message).join(' ')})` : '';
     return { ok: false, message: `${result.message}${details}` };

@@ -70,6 +70,11 @@ describe('masquage des données personnelles avant envoi à l’IA', () => {
       ],
       feedback: [{ session: 1, title: 'S1', date: null, observation: 'Écrire à lea@exemple.fr', advice: null }],
       selfAssessment: { completedAt: null, comment: 'J’habite 4 rue Haute' },
+      aspirations: {
+        twoYearPlan: 'Être en emploi dans mon domaine cible', undecided: false, sectors: ['Santé & social'],
+        ambitions: 'Moi Léa je veux devenir aide-soignante, appelez le 06 12 34 56 78', situation: null, studyLevel: 'CAP', studyField: null,
+        experience: null, experienceDetail: null, aptitudes: [{ name: 'Communication', value: 4 }], completed: true,
+      },
     } as unknown as Parameters<typeof buildDossier>[0];
     const dossier = buildDossier(data, { extraObservations: 'Sécu 185057800608436' } as Parameters<typeof buildDossier>[1]);
     const json = JSON.stringify(dossier);
@@ -78,8 +83,10 @@ describe('masquage des données personnelles avant envoi à l’IA', () => {
     expect(dossier.commentaires_de_session[0]).toEqual({ session: 1, observation: `Écrire à ${REDACTED.email}`, conseil: null });
     expect(Object.keys(dossier)).toEqual([
       'programme', 'suffisance_des_donnees', 'donnees_manquantes', 'sessions', 'referentiels', 'commentaires_de_session', 'auto_evaluation_initiale',
-      'observations_complementaires_du_formateur',
+      'observations_complementaires_du_formateur', 'ambitions_professionnelles',
     ]);
+    expect(dossier.ambitions_professionnelles).toMatchObject({ secteurs_vises: ['Santé & social'], projet_indecis: false, auto_positionnement: [{ aptitude: 'Communication', note_sur_5: 4 }] });
+    expect(dossier.ambitions_professionnelles!.ambitions_ecrites).toBe(`Moi ${REDACTED.name} je veux devenir aide-soignante, appelez le ${REDACTED.phone}`);
   });
 });
 

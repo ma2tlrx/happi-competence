@@ -7,7 +7,8 @@ import type { ServerClient } from '@/lib/supabase/server';
 import { buildReportData } from './build';
 import { reportContentSchema, reportOptionsSchema, type ReportContent, type ReportOptions } from './content';
 import { easyReadSchema, type EasyReadContent } from './easy-read';
-import type { ReportData } from './model';
+import { INTAKE_ANSWER_COLUMNS, toAspirations, type IntakeAnswers } from './aspirations';
+import type { ReportAspirations, ReportData } from './model';
 
 /** Calcule la photographie d'un bilan à partir des données actuelles (lecture sous les droits de l'appelant). */
 export async function computeReportData(supabase: ServerClient, participantId: string): Promise<ReportData | null> {
@@ -32,8 +33,17 @@ export async function computeReportData(supabase: ServerClient, participantId: s
   }
   const data = buildReportData(passport, supports);
   // Pistes métiers (recommandations ROME) : figées avec le reste du bilan ; absentes si la lecture échoue.
-  data.careerPaths = await loadCareerPaths(supabase, participantId, data);
+  const [careerPaths, aspirations] = await Promise.all([loadCareerPaths(supabase, participantId, data), loadReportAspirations(supabase, participantId)]);
+  data.careerPaths = careerPaths;
+  data.aspirations = aspirations;
   return data;
+}
+
+/** Réponses du questionnaire d'accueil (RLS : équipe pédagogique et administration). Nul si absent ou illisible. */
+export async function loadReportAspirations(supabase: ServerClient, participantId: string): Promise<ReportAspirations | null> {
+  const { data, error } = await supabase.from('participant_intakes').select(INTAKE_ANSWER_COLUMNS).eq('participant_id', participantId).maybeSingle();
+  if (error || !data) return null;
+  return toAspirations(data as unknown as IntakeAnswers);
 }
 
 export type StoredReport = {

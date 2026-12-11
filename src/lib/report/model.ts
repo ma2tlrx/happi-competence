@@ -8,7 +8,27 @@
 import type { CareerPaths } from '@/lib/career-paths/model';
 
 /** Version des règles de construction du bilan. À incrémenter si une règle ci-dessous change. */
-export const REPORT_ENGINE_VERSION = 'bilan-1.1';
+export const REPORT_ENGINE_VERSION = 'bilan-1.2';
+
+/** Réponses du questionnaire d'accueil (auto-déclaratif), en clair : elles orientent les propositions du bilan. */
+export type ReportAspirations = {
+  /** Projet à deux ans (libellé). */
+  twoYearPlan: string | null;
+  /** Projet à deux ans « Je ne sais pas encore ». */
+  undecided: boolean;
+  /** Secteurs qui intéressent la personne (libellés). */
+  sectors: string[];
+  /** Ambitions professionnelles écrites par la personne (texte libre). */
+  ambitions: string | null;
+  situation: string | null;
+  studyLevel: string | null;
+  studyField: string | null;
+  experience: string | null;
+  experienceDetail: string | null;
+  /** Auto-positionnement de l'accueil (1 = très faible, 5 = excellent). */
+  aptitudes: { name: string; value: number }[];
+  completed: boolean;
+};
 
 /** Statut d'observation d'une compétence (règle documentée dans docs/bilans.md). */
 export type ReportSkillStatus = 'not_observed' | 'single' | 'repeated';
@@ -124,4 +144,9 @@ export type ReportData = {
    * Absentes des bilans antérieurs à `bilan-1.1` : ne rien afficher dans ce cas.
    */
   careerPaths?: CareerPaths | null;
+  /**
+   * Questionnaire d'accueil (ambitions professionnelles, projet, secteurs, auto-positionnement).
+   * Absent des bilans antérieurs à `bilan-1.2` : il est alors relu au moment de la rédaction.
+   */
+  aspirations?: ReportAspirations | null;
 };
