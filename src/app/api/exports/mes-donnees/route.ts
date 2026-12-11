@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { getCurrentUser } from '@/lib/auth/session';
+import { exportLeadership } from '@/lib/jeux/leadership/export';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -63,6 +65,8 @@ export async function GET() {
       fiches_entree: entryProfiles.data,
       jeux_animation: gameResults.data,
       questionnaire_accueil: intake.data,
+      // HAPPI Leadership (registre T13) : tables fermées au participant, lues côté serveur pour SA fiche seulement.
+      happi_leadership: await exportLeadership(createAdminClient(), id),
     };
   }
 

@@ -10,6 +10,7 @@ import { join, relative, sep } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { exportLeadership } from '@/lib/jeux/leadership/export';
 import { newCode, newSecret, newUserCode, secretHash } from '@/lib/jeux/leadership/pairing';
 
 import { anonymous, createFixtures, destroyFixtures, service, signIn, type Client, type Fixtures } from './fixtures';
@@ -196,6 +197,32 @@ describe('places, événements, indicateurs et relevés', () => {
       user_id: f.accounts.participantA.id, participant_id: f.participantA, nickname: 'Sam',
     });
     expect(twice.error?.code).toBe('23505');
+  });
+
+  it('export « Mes données » : ses places, ses actions (autres joueurs masqués), ses indicateurs et relevés, rien d’autre', async () => {
+    const mate = randomUUID();
+    const own = await service.from('game_leadership_events').insert([
+      { event_id: randomUUID(), game_id: gameId, round_index: 0, sequence: 1, event_type: 'TASK_ASSIGNED', player_ref: playerRef, game_time: 3,
+        payload: { event_type: 'TASK_ASSIGNED', player_id: playerRef, target_player_id: mate, task_id: 'steak' } },
+      { event_id: randomUUID(), game_id: gameId, round_index: 0, sequence: 2, event_type: 'ITEM_PICKED', player_ref: mate, game_time: 4,
+        payload: { event_type: 'ITEM_PICKED', player_id: mate } },
+    ]);
+    expect(own.error).toBeNull();
+
+    const mine = await exportLeadership(service, f.participantA);
+    expect(mine.places).toHaveLength(1);
+    expect(mine.places[0]).toMatchObject({ partie: gameId, place: 1, pseudo: 'Sam', nature: 'participant' });
+    expect(mine.actions).toHaveLength(1);
+    expect(mine.actions[0]).toMatchObject({ event_type: 'TASK_ASSIGNED', payload: { player_id: playerRef, target_player_id: 'autre-joueur', task_id: 'steak' } });
+    expect(mine.indicateurs_manches_chef).toHaveLength(1);
+    expect(mine.releves_animateur).toEqual([expect.objectContaining({ critere: 'stays_calm', niveau: 'often', commentaire: 'Note libre' })]);
+    const text = JSON.stringify(mine);
+    expect(text).not.toContain(mate);
+    expect(text).not.toContain(f.accounts.trainerA.id);
+    expect(text).not.toMatch(/ticket_hash|token_hash|recorded_by/);
+
+    const other = await exportLeadership(service, f.participantB);
+    expect(other).toEqual({ places: [], actions: [], indicateurs_manches_chef: [], releves_animateur: [] });
   });
 });
 

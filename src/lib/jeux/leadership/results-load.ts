@@ -27,7 +27,7 @@ export type LeadershipRound = {
 
 export type LeadershipObservation = { id: string; gameId: string; roundIndex: number; criterion: string; level: string; comment: string; observedAt: string };
 
-function kpisOf(report: unknown): LeadershipKpi[] {
+export function kpisOf(report: unknown): LeadershipKpi[] {
   const list = (report as { kpis?: unknown })?.kpis;
   if (!Array.isArray(list)) return [];
   return list.flatMap((item) => {

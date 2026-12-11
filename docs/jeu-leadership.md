@@ -46,6 +46,9 @@ d'envoyer sa file après l'expiration du poste (12 h) ou une coupure réseau.
 Page joueur : `/jouer/leadership?t=<ticket>`. Fiche participant (formateurs) : section « HAPPI Leadership (hors
 bilan) » — indicateurs des manches où la personne était Chef, avec leur confiance, et relevés de l'animateur.
 Invités : aucune place côté serveur ; leurs événements gardent un identifiant local sans lien avec une personne.
+Export « Mes données » (`/api/exports/mes-donnees`, section `happi_leadership`) : `src/lib/jeux/leadership/export.ts`,
+lu avec la clé de service pour l'identifiant de participant de la session seulement ; actions du joueur avec les autres
+joueurs masqués (`export-mask.ts`), indicateurs normalisés, relevés sans auteur, jamais d'empreinte de ticket ou de jeton.
 
 Migration : `supabase/migrations/20261211100000_game_leadership_play.sql`. Conservation (registre des
 traitements, T13) : purge quotidienne par la tâche planifiée `/api/cron/purges` (`vercel.json`, 3 h 30 UTC ; sur
