@@ -40,6 +40,7 @@ describe('rapport de manche', () => {
 
   it('accepte un rapport versionné', () => {
     expect(reportSchema.safeParse({ report }).success).toBe(true);
+    expect(reportSchema.safeParse({ report: { ...report, kpis: [{ code: 'B3b' }, { code: 'E7' }] } }).success).toBe(true);
   });
 
   it('refuse une version, une qualité ou un code d’indicateur inconnus', () => {

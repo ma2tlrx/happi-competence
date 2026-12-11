@@ -34,22 +34,24 @@ beforeAll(async () => {
   await service.from('profiles').update({ role: 'admin' }).eq('id', f.accounts.memberB.id);
   admin = await signIn(f.accounts.memberB.email);
 
+  // Parcours réel : demande en attente, approbation par l'animateur, puis jeton délivré.
   const device = await service
     .from('game_leadership_devices')
-    .insert({
-      user_code: newUserCode(),
-      device_code_hash: secretHash(newSecret()),
-      pairing_expires_at: soon(600_000),
-      owner_id: f.accounts.trainerA.id,
-      approved_at: new Date().toISOString(),
-      token_hash: secretHash(newSecret()),
-      token_issued_at: new Date().toISOString(),
-      expires_at: soon(3_600_000),
-    })
+    .insert({ user_code: newUserCode(), device_code_hash: secretHash(newSecret()), pairing_expires_at: soon(600_000) })
     .select('id')
     .single();
   expect(device.error).toBeNull();
   deviceId = device.data!.id;
+  const approved = await service
+    .from('game_leadership_devices')
+    .update({ owner_id: f.accounts.trainerA.id, approved_at: new Date().toISOString() })
+    .eq('id', deviceId);
+  expect(approved.error).toBeNull();
+  const issued = await service
+    .from('game_leadership_devices')
+    .update({ token_hash: secretHash(newSecret()), token_issued_at: new Date().toISOString(), expires_at: soon(3_600_000) })
+    .eq('id', deviceId);
+  expect(issued.error).toBeNull();
   const game = await service
     .from('game_leadership_games')
     .insert({ owner_id: f.accounts.trainerA.id, device_id: deviceId, code: newCode(6), scenario_id: 'atelier-standard', scenario_version: '1.0', game_version: '0.1.0' })

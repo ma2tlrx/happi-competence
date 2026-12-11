@@ -52,5 +52,9 @@ Migration : `supabase/migrations/20261211100000_game_leadership_play.sql` (purge
 
 ## Vérifications
 - Tests unitaires : `src/lib/jeux/leadership/*.test.ts`.
-- Tests de sécurité (pile locale Docker, `npm run db:start`) : `tests/security/game-leadership.test.ts`.
-- Types : `database.types.ts` complété à la main pour les deux tables ; à régénérer depuis la pile locale.
+- Tests de sécurité (pile locale Docker, `npm run db:start`) : `tests/security/game-leadership.test.ts` (RLS, contraintes,
+  journal, liste blanche des lecteurs).
+- Parcours complet par HTTP, contre l'application lancée (`npm run dev`) :
+  `HAPPI_E2E_BASE_URL=http://localhost:3000 npx vitest run --project security tests/security/game-leadership-flow.test.ts`.
+  `HAPPI_E2E_SESSION_DIRS` (dossiers séparés par « ; ») ajoute l'envoi de sessions réellement enregistrées par le jeu.
+- Types : `database.types.ts` complété à la main pour ces tables ; à régénérer à la prochaine génération des types.

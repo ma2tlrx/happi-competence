@@ -43,7 +43,7 @@ export const reportSchema = z.object({
       leader_player_id: UUID,
       round_quality: z.enum(['ok', 'degraded']),
       event_count: z.number().int().min(0).max(1_000_000),
-      kpis: z.array(z.looseObject({ code: z.string().regex(/^[A-Z][0-9]{1,2}$/) })).max(60),
+      kpis: z.array(z.looseObject({ code: z.string().regex(/^[A-Z][0-9]{1,2}[a-z]?$/) })).max(60),
     })
     .refine((report) => jsonSize(report) <= MAX_REPORT_BYTES, 'Rapport trop volumineux.'),
 });
