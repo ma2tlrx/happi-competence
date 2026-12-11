@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import Link from '@/components/ui/link';
 import { FilterSelect, Pagination, SearchInput } from '@/components/ui/navigation';
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, Table, TableWrap, Td, Th, Tr } from '@/components/ui/primitives';
 import { ROLE_LABELS } from '@/lib/auth/roles';
@@ -47,7 +48,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                   return (
                     <Tr key={user.id}>
                       <Td>
-                        <span className="font-semibold">{name}</span>
+                        <Link href={`/admin/utilisateurs/${user.id}`} className="font-semibold hover:text-petrol-700 hover:underline">{name}</Link>
                         {user.is_demo ? <Badge variant="outline" className="ml-2">Démo</Badge> : null}
                         <span className="block text-sm text-ink-subtle">{user.email}</span>
                       </Td>
