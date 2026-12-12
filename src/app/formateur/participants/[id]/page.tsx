@@ -4,12 +4,14 @@ import Link from '@/components/ui/link';
 import { notFound } from 'next/navigation';
 
 import { IntakeSummaryCard } from '@/components/intake/intake-summary';
+import { LeadershipSection } from '@/components/jeux/leadership/leadership-section';
 import { GameResultsSection } from '@/components/jeux/results-view';
 import { OutcomesCard } from '@/components/outcomes/outcomes-card';
 import { ParticipantFile } from '@/components/passport/participant-file';
 import { NeedsAssessmentCard } from '@/components/quality/needs-assessment-card';
 import { hasPermission, requireRole } from '@/lib/auth/session';
 import { loadIntake } from '@/lib/intake/load';
+import { loadLeadership } from '@/lib/jeux/leadership/results-load';
 import { loadGameResults } from '@/lib/jeux/results-load';
 import { loadParticipantOutcomes, participantGroups } from '@/lib/outcomes/load';
 import { getPassport } from '@/lib/passport';
@@ -27,7 +29,7 @@ export default async function TrainerParticipantPage({ params }: { params: Promi
   const passport = await getPassport(supabase, id);
   if (!passport) notFound();
   const groupIds = participantGroups(passport).map((group) => group.id);
-  const [, outcomes, needs, games, trains, intake] = await Promise.all([
+  const [, outcomes, needs, games, trains, intake, leadership] = await Promise.all([
     supabase.rpc('log_event', { p_action: 'participant_file.viewed', p_entity_type: 'participant', p_entity_id: id }),
     loadParticipantOutcomes(supabase, id),
     loadNeedsAssessment(supabase, id),
@@ -36,6 +38,7 @@ export default async function TrainerParticipantPage({ params }: { params: Promi
       ? Promise.resolve({ data: [] })
       : supabase.from('group_trainers').select('group_id').eq('trainer_id', user.id).in('group_id', groupIds),
     loadIntake(supabase, id),
+    loadLeadership(supabase, id),
   ]);
   // L'analyse du besoin s'écrit par l'administrateur ou un formateur d'un groupe du participant (RLS).
   const canEditNeeds = user.role === 'admin' || (trains.data ?? []).length > 0;
@@ -72,6 +75,7 @@ export default async function TrainerParticipantPage({ params }: { params: Promi
         canEdit={canEditNeeds}
       />
       <GameResultsSection rows={games} participantName={`${passport.participant.firstName} ${passport.participant.lastName}`} />
+      <LeadershipSection rounds={leadership.rounds} observations={leadership.observations} participantName={`${passport.participant.firstName} ${passport.participant.lastName}`} />
     </>
   );
 }

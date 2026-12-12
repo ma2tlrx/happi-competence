@@ -156,8 +156,9 @@ Chaque e-mail crée aussi la notification in-app correspondante.
 2. Définissez `CRON_SECRET`. `vercel.json` planifie `/api/cron/rappels` chaque jour à
    16 h UTC (17 h ou 18 h à Paris) : la tâche met en file les rappels des séances du
    lendemain (date de Paris) puis vide la file, avec reprise des échecs (5 tentatives
-   au plus, délai croissant). Sans le bon en-tête `Authorization: Bearer`, la route
-   répond 401.
+   au plus, délai croissant). Il planifie aussi `/api/cron/purges` chaque nuit à 3 h 30 UTC
+   (purges de conservation du jeu HAPPI Leadership, registre T13). Sans le bon en-tête
+   `Authorization: Bearer`, ces routes répondent 401.
 3. **Administration → E-mails** : état de la configuration (sans aucun secret),
    derniers envois (destinataire masqué) et bouton « Envoyer un e-mail de test à
    moi-même ».
