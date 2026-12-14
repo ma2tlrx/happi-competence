@@ -8,6 +8,8 @@
  * 2. Champ de saisie présélectionné : une seule solution générale (script observant la page), voir CLIENT_SCRIPT.
  * 3. Diaporama : « Passer cette diapositive » (et retour) en plus de « Passer la vidéo ».
  * 4. Retour direct à « Mon passeport » depuis chaque écran de fin (exercices, mémo, mini-jeux, diaporama, certificat).
+ * 5. Échelle d'affichage : l'application d'origine est dessinée très grande (texte de 22 px, boutons de 64 px) ;
+ *    une échelle de base, selon la largeur de l'écran, s'ajoute au réglage « Taille du texte », voir ZOOM_CORE.
  *
  * Même règle que page.ts : si une phrase cherchée disparaît du fichier d'origine, `replaceOnce` lève une erreur.
  */
@@ -17,6 +19,18 @@ import { replaceOnce } from './replace';
 function js(parts: TemplateStringsArray): string {
   return parts.raw.join('').split('@{').join('${').split('¤').join('`');
 }
+
+/**
+ * Échelle de base de l'affichage, multipliée par le réglage « Taille du texte » de la personne (1, 1,15 ou 1,3) :
+ * « Texte normal » est donc plus compact, « Texte très grand » reste proche de l'ancienne taille normale.
+ * Recalculée quand la fenêtre change de taille. Pendant un exercice, comme dans l'application d'origine, seules la
+ * consigne et les fenêtres sont mises à l'échelle (la simulation d'écran garde ses dimensions).
+ */
+export const ZOOM_CORE = js`
+const pnBase=()=>innerWidth>=1024?.8:.85;
+function applyZoom(){const z=ZOOMS.includes(+S.zoom)?+S.zoom:1;const ex=V.s==='ex';const f=Math.round(z*pnBase()*1000)/1000;document.body.style.zoom=(f===1||ex)?'':String(f);document.body.style.setProperty('--zf',String(f));document.body.classList.toggle('zoomed',z>1);document.body.classList.toggle('zex',ex&&f!==1)}
+addEventListener('resize',()=>{try{applyZoom()}catch(e){}});
+`;
 
 /**
  * Repères des diapositives de la vidéo de présentation (video.mp4, 54 s), relevés image par image :
@@ -132,6 +146,8 @@ export function applyEvolutions(input: string): string {
   let html = input;
 
   // 1. Assistant vocal : cœur et commandes, définis avant « toast » (utilisé par les lectures).
+  // 5. Échelle d'affichage (remplace la fonction d'origine, même rôle).
+  html = replaceOnce(html, /function applyZoom\(\)\{[^\n]*\n/, ZOOM_CORE.trimStart(), 'fonction applyZoom (échelle d\u2019affichage)');
   html = replaceOnce(html, 'function toast(m){document.querySelectorAll(\'.toast\')', `${VOX_CORE}${VOX_UI}function toast(m){document.querySelectorAll('.toast')`, 'fonction toast (assistant vocal)');
   // Les commandes sont mises à jour à chaque écran.
   html = replaceOnce(html, "closeOv();applyZoom();document.body.classList.toggle('lost'", "voxUI();closeOv();applyZoom();document.body.classList.toggle('lost'", 'début du rendu (assistant vocal)');

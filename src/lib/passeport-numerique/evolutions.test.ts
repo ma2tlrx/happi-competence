@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { applyEvolutions, CLIENT_SCRIPT, VIDEO_SCENES, VOX_CORE } from './evolutions';
+import { applyEvolutions, CLIENT_SCRIPT, VIDEO_SCENES, VOX_CORE, ZOOM_CORE } from './evolutions';
 import { preparePasseportNumerique, type PasseportContext } from './page';
 import { replaceOnce } from './replace';
 
@@ -173,5 +173,32 @@ describe('Robustesse face à une mise à jour de l’application', () => {
   it('signale précisément la phrase qui ne se retrouve plus', () => {
     expect(() => applyEvolutions('<html><body></body></html>')).toThrow(/Passeport Numérique/);
     expect(() => replaceOnce('abc', 'z', 'y', 'lettre z')).toThrow(/lettre z/);
+  });
+});
+
+describe('Échelle d’affichage', () => {
+  function zoomAt(width: number, zoom: number | undefined, screen = 'pass') {
+    const style: Record<string, string> = {};
+    const body = { style: { zoom: '', setProperty: (k: string, v: string) => (style[k] = v) }, classList: { toggle: vi.fn() } };
+    const run = new Function('innerWidth', 'addEventListener', 'ZOOMS', 'S', 'V', 'document', `${ZOOM_CORE};applyZoom();`);
+    run(width, () => {}, [1, 1.15, 1.3], { zoom }, { s: screen }, { body });
+    return { zoom: body.style.zoom, zf: style['--zf'] };
+  }
+
+  it('remplace la fonction d’origine une seule fois', () => {
+    expect(prepared.match(/function applyZoom\(\)/g)).toHaveLength(1);
+    expect(prepared).toContain('const pnBase=');
+  });
+
+  it('rend l’affichage plus compact et garde le réglage de la personne', () => {
+    expect(zoomAt(1440, undefined).zoom).toBe('0.8');
+    expect(zoomAt(390, undefined).zoom).toBe('0.85');
+    expect(zoomAt(1440, 1.3).zoom).toBe('1.04');
+  });
+
+  it('ne met pas à l’échelle la simulation pendant un exercice', () => {
+    const ex = zoomAt(1440, 1, 'ex');
+    expect(ex.zoom).toBe('');
+    expect(ex.zf).toBe('0.8');
   });
 });
