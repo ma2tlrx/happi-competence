@@ -426,6 +426,27 @@
   }
 }
 
+/* Passeport Numérique sur grand écran : le menu latéral de la plateforme est masqué pour laisser toute la place à
+   l'application ; il reste accessible par le bouton ☰ de la barre du haut (même tiroir que sur téléphone). */
+@media (min-width: 1024px) {
+  html.pn-immersive .shell-root {
+    padding-left: 0;
+  }
+  html.pn-immersive .shell-sidebar {
+    display: none;
+  }
+  html.pn-immersive .shell-menu-btn,
+  html.pn-immersive .shell-top-logo {
+    display: flex;
+  }
+  html.pn-immersive .shell-drawer-veil {
+    display: block;
+  }
+  html.pn-immersive .shell-drawer {
+    display: flex;
+  }
+}
+
 /* Passeport Numérique sur téléphone : l'application a sa propre barre basse ; celle de la plateforme est masquée sur cette page. */
 @media (max-width: 639.98px) {
   html.pn-immersive nav[aria-label='Navigation rapide'] {

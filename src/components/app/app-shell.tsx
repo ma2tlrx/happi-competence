@@ -97,9 +97,9 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-dvh bg-paper lg:pl-64">
+    <div className="shell-root min-h-dvh bg-paper lg:pl-64">
       {/* Barre latérale (ordinateur) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-petrol-900 lg:flex">
+      <aside className="shell-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-petrol-900 lg:flex">
         {brand}
         <Sidebar space={space} groups={groups} />
         <div className="border-t border-white/10 p-3">
@@ -120,14 +120,14 @@ export function AppShell({
         {drawer ? (
           <>
             <motion.div
-              className="fixed inset-0 z-40 bg-petrol-950/50 lg:hidden"
+              className="shell-drawer-veil fixed inset-0 z-40 bg-petrol-950/50 lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDrawer(false)}
             />
             <motion.aside
-              className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-petrol-900 lg:hidden"
+              className="shell-drawer fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-petrol-900 lg:hidden"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -152,12 +152,12 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setDrawer(true)}
-            className="flex size-10 items-center justify-center rounded-md text-ink hover:bg-petrol-50 lg:hidden"
+            className="shell-menu-btn flex size-10 items-center justify-center rounded-md text-ink hover:bg-petrol-50 lg:hidden"
             aria-label="Ouvrir le menu"
           >
             <MenuIcon className="size-5" aria-hidden />
           </button>
-          <Link href="/" className="flex min-h-10 items-center lg:hidden" aria-label="Retour au site HAPPI">
+          <Link href="/" className="shell-top-logo flex min-h-10 items-center lg:hidden" aria-label="Retour au site HAPPI">
             <Image src="/brand/happi-logotype-petrole.png" alt="HAPPI" width={800} height={305} className="h-5 w-auto" />
           </Link>
           <div className="ml-auto flex items-center gap-1.5">
