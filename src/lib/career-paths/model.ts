@@ -8,13 +8,18 @@
  */
 
 /** Version des règles du moteur. À incrémenter si une règle change ; les bilans existants gardent leurs pistes. */
-export const CAREER_PATHS_ENGINE_VERSION = 'pistes-1.2';
+export const CAREER_PATHS_ENGINE_VERSION = 'pistes-2.0';
 
 /** Nombre de pistes présentées (choix du propriétaire : trois, pour rester impartial). */
 export const CAREER_PATHS_COUNT = 3;
 
 /** D'où vient une piste. */
 export type CareerPathBasis =
+  /**
+   * Reprend un métier nommé dans le projet écrit au questionnaire d'accueil (« Ambitions », depuis `pistes-2.0`).
+   * Le texte du projet n'est JAMAIS conservé dans le bilan.
+   */
+  | 'declared_project'
   /**
    * Dans un secteur que la personne a déclaré viser (questionnaire d'accueil). Le libellé du secteur n'est
    * JAMAIS conservé dans le bilan : le questionnaire n'est pas lisible par l'organisme, le bilan validé l'est.
@@ -46,7 +51,7 @@ export type CareerPath = {
   ficheCode: string;
   /** Quelques appellations officielles de la fiche, pour donner des exemples concrets de métiers. */
   examples: string[];
-  /** Savoir-être de la fiche qui rejoignent les points d'appui de la personne (au moins un). */
+  /** Savoir-être de la fiche qui rejoignent les points d'appui de la personne (peut être vide depuis `pistes-2.0`). */
   anchors: CareerPathAnchor[];
 };
 

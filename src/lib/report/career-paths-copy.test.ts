@@ -21,6 +21,7 @@ describe('libellés des pistes à explorer', () => {
     expect(basisLabel(opening)).toBe('Une ouverture, hors de vos choix de départ');
     expect(basisLabel({ ...sector, basis: 'strengths' })).toBe('D’après vos points d’appui');
     expect(basisLabel({ ...sector, basis: 'chosen' })).toBe('Choisie avec votre formateur');
+    expect(basisLabel({ ...sector, basis: 'declared_project' })).toBe('En lien avec votre projet');
   });
 
   it('ne cite jamais le secteur déclaré (le bilan validé est lisible par l’organisme, le questionnaire non)', () => {
@@ -34,7 +35,7 @@ describe('libellés des pistes à explorer', () => {
   it('présente le code de fiche, la source et le chapeau', () => {
     expect(ficheLabel('K1206')).toBe('Fiche ROME K1206');
     expect(sourceLine(CAREER_PATHS_FIXTURE.source)).toBe(
-      'Source : ROME 4.0 (France Travail), version 26M10. Pistes calculées automatiquement à partir des correspondances validées par l’équipe HAPPI ; elles ne modifient aucun niveau.',
+      'Source : ROME 4.0 (France Travail), version 26M10. Pistes proposées automatiquement d’après votre projet, vos secteurs et vos points d’appui ; elles ne modifient aucun niveau.',
     );
     expect(CAREER_PATHS_LEAD).toMatch(/^Trois pistes de métiers à explorer avec votre conseiller ou votre formateur\./);
   });

@@ -12,7 +12,7 @@ const COUNT_WORDS = ['Aucune', 'Une', 'Deux', 'Trois'] as const;
 /** Chapeau de la section, accordé au nombre réel de pistes (le moteur peut en proposer moins de trois). */
 export function careerPathsLead(count: number): string {
   const head = count === 1 ? 'Une piste de métiers' : `${COUNT_WORDS[Math.min(count, 3)]} pistes de métiers`;
-  return `${head} à explorer avec votre conseiller ou votre formateur. Elles rapprochent vos points d’appui observés pendant le programme des savoir-être attendus dans les fiches métiers de France Travail. Ce ne sont ni des conseils d’orientation définitifs, ni une évaluation : d’autres métiers peuvent vous convenir, et certains demandent un diplôme ou une formation.`;
+  return `${head} à explorer avec votre conseiller ou votre formateur. Elles partent de votre projet et des secteurs que vous visez, et s’appuient sur ce que vous avez montré pendant le programme. Ce ne sont ni des conseils d’orientation définitifs, ni une évaluation : d’autres métiers peuvent vous convenir, et certains demandent un diplôme ou une formation.`;
 }
 
 /** Chapeau pour trois pistes (cas habituel). */
@@ -30,6 +30,8 @@ const UNAVAILABLE: Record<CareerPathsUnavailable, string> = {
 
 export function basisLabel(path: Pick<CareerPath, 'basis'>): string {
   switch (path.basis) {
+    case 'declared_project':
+      return 'En lien avec votre projet';
     case 'declared_sector':
       return 'Dans un secteur que vous visez';
     case 'opening':
@@ -52,8 +54,8 @@ export function ficheLabel(code: string): string {
 /** `adjusted` : au moins une piste a été choisie par le formateur. */
 export function sourceLine(source: string, adjusted = false): string {
   return adjusted
-    ? `Source : ${source}. Pistes calculées à partir des correspondances validées par l’équipe HAPPI, puis ajustées avec votre formateur ; elles ne modifient aucun niveau.`
-    : `Source : ${source}. Pistes calculées automatiquement à partir des correspondances validées par l’équipe HAPPI ; elles ne modifient aucun niveau.`;
+    ? `Source : ${source}. Pistes proposées d’après votre projet, vos secteurs et vos points d’appui, puis ajustées avec votre formateur ; elles ne modifient aucun niveau.`
+    : `Source : ${source}. Pistes proposées automatiquement d’après votre projet, vos secteurs et vos points d’appui ; elles ne modifient aucun niveau.`;
 }
 
 export function isAdjusted(paths: CareerPath[]): boolean {

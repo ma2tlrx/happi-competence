@@ -89,7 +89,7 @@ export async function loadCareerPaths(supabase: ServerClient, participantId: str
   try {
     const [loaded, intakeResult, reference] = await Promise.all([
       loadMappings(supabase),
-      supabase.from('participant_intakes').select('sectors, study_level, experience, two_year_plan').eq('participant_id', participantId).maybeSingle(),
+      supabase.from('participant_intakes').select('sectors, study_level, experience, two_year_plan, ambitions').eq('participant_id', participantId).maybeSingle(),
       loadReference(supabase),
     ]);
     // Une erreur de lecture ne doit pas être figée dans un bilan immuable : la section est alors omise.
@@ -99,6 +99,7 @@ export async function loadCareerPaths(supabase: ServerClient, participantId: str
       mappings: loaded.mappings,
       reference,
       declaredSectors: intakeResult.data?.sectors ?? [],
+      ambitions: intakeResult.data?.ambitions ?? null,
       profile: intakeResult.data ? { studyLevel: intakeResult.data.study_level, experience: intakeResult.data.experience, twoYearPlan: intakeResult.data.two_year_plan } : null,
       source: loaded.source,
     });

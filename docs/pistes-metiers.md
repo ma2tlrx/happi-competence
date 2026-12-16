@@ -1,8 +1,31 @@
 # Pistes métiers du bilan (recommandations ROME)
 
 Trois pistes de métiers à explorer, calculées **sans IA** et de façon **déterministe** à la création d'un bilan, puis figées avec le reste du bilan
-(`ReportData.careerPaths`, moteur `pistes-1.1`, bilan `bilan-1.1`). Ce sont des **recommandations** : aucun score, rang ni pourcentage n'est
+(`ReportData.careerPaths`, moteur `pistes-2.0`). Ce sont des **recommandations** : aucun score, rang ni pourcentage n'est
 affiché ni conservé, aucun niveau n'est modifié. Code : `src/lib/career-paths/`.
+
+## Depuis `pistes-2.0` : le projet de la personne d'abord
+
+Retour terrain : les pistes « rapprochaient » des savoir-être communs à des centaines de fiches et donnaient des métiers sans
+rapport avec le projet (« animateur dans les écoles » → mandataire judiciaire, guide de pêche, traitement thermique ; « Vente » →
+horloger). Le choix part désormais de ce que la personne a déclaré au questionnaire d'accueil (`engine.ts`) :
+
+1. **Projet écrit** (« Ambitions ») : les fiches dont une appellation reprend les mots du projet (« animateur », « vente »,
+   « accueil touristique »…), sans les formules (« je voudrais », « formation », « je ne sais pas »…, `PROJECT_STOPWORDS`) et avec
+   quelques équivalences (« vente » → « vendeur », `PROJECT_SYNONYMS`). Jusqu'à **deux** pistes, « En lien avec votre projet » ;
+   la seconde doit être un métier d'entrée ou reprendre deux mots du projet. Les métiers hors de portée même avec une formation
+   sont écartés (« Ingénieur » pour « climatisation » sans diplôme). Le texte du projet n'est jamais conservé dans le bilan.
+2. **Secteurs visés** : un **métier d'entrée** par secteur, à tour de rôle, pris dans une liste choisie par secteur
+   (`SECTOR_STARTER_FICHES`, `sectors.ts`, éditable : vendeur, employé de rayon, équipier de restauration, animateur jeunesse,
+   aide-soignant, agent de sécurité, préparateur de commandes…), accessible avec le parcours déclaré.
+3. **Ni projet ni secteur** : métiers d'entrée de tous horizons (`GENERAL_STARTER_FICHES`), seulement si des points d'appui y mènent.
+4. Les **points d'appui** et les correspondances validées ne choisissent plus le métier : ils départagent les trois premiers
+   métiers d'entrée d'un secteur (`STARTER_CHOICE`) et disent « ce qui vous en rapproche ». Une piste issue du projet ou d'un
+   secteur peut n'afficher aucun savoir-être. Plus d'« ouverture » prise au hasard hors des choix de la personne.
+5. Trois pistes au plus, dans trois domaines professionnels différents ; moins de trois si les choix déclarés n'en donnent pas plus.
+
+Les règles « Rapprochement d'une fiche », « Domaine professionnel », « Trois pistes impartiales » et « pistes-1.2 » ci-dessous
+décrivent les versions précédentes : les bilans déjà créés gardent leurs pistes ; « Générer un nouveau bilan » applique `pistes-2.0`.
 
 ## D'où viennent les données
 

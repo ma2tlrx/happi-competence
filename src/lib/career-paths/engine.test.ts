@@ -1,35 +1,61 @@
 import { describe, expect, it } from 'vitest';
 
-import { careerPathForFiche, computeCareerPaths, type CareerPathsInputs, type RomeReference } from './engine';
+import { careerPathForFiche, computeCareerPaths, projectTerms, type CareerPathsInputs, type RomeReference } from './engine';
 import { effectiveCareerPaths } from './model';
-import { SECTOR_ROME_PREFIXES } from './sectors';
+import { GENERAL_STARTER_FICHES, SECTOR_ROME_PREFIXES, SECTOR_STARTER_FICHES } from './sectors';
 
 /**
- * Référentiel miniature : 4 grands domaines, 6 domaines professionnels, 7 fiches.
- * Savoir-être : 6D102 (esprit d'équipe, très répandu), 6D108 (autonomie), 6D105 (inspirer, rare).
+ * Référentiel miniature. Savoir-être : 6D102 (esprit d'équipe, très répandu), 6D108 (autonomie), 6D105 (inspirer, rare).
+ * H2501 et G1201 sont des métiers « de niche » très proches des points d'appui : ils ne doivent jamais sortir seuls.
  */
 function reference(): RomeReference {
   const fiche = (code: string, appellations: string[], savoirEtre: string[]) => ({ code, appellations, savoirEtre });
   return {
     domains: {
       D: 'Commerce, Vente et Grande distribution',
+      F: 'Construction, Bâtiment et Travaux publics',
       G: 'Hôtellerie-Restauration, Tourisme, Loisirs et Animation',
+      H: 'Industrie',
+      I: 'Installation et Maintenance',
+      J: 'Santé',
       K: 'Services à la personne et à la collectivité',
+      M: 'Support à l’entreprise',
       N: 'Transport et Logistique',
+      D11: 'Commerce alimentaire',
       D12: 'Commerce non alimentaire',
+      D15: 'Grande distribution',
+      F11: 'Conception et études',
+      F16: 'Second œuvre',
       G12: "Animation d'activités de loisirs",
-      K11: 'Accompagnement de la personne',
+      G16: 'Production culinaire',
+      H25: 'Traitements thermiques',
+      H29: 'Mécanique, travail des métaux',
+      I16: 'Maintenance de véhicules',
+      J15: 'Soins paramédicaux',
       K12: 'Action sociale, socio-éducative et socio-culturelle',
-      K21: 'Formation initiale et continue',
+      K13: 'Aide à la vie quotidienne',
+      M16: 'Secrétariat et assistance',
+      N11: 'Magasinage, manutention',
       N13: "Personnel d'encadrement de la logistique",
     },
     fiches: [
-      fiche('D1214', ['Vendeur / Vendeuse en équipement de la personne'], ['6D102']),
-      fiche('G1203', ['Animateur / Animatrice de loisirs', 'Animateur / Animatrice de loisirs'], ['6D102', '6D105']),
-      fiche('K1101', ['Accompagnateur / Accompagnatrice de personnes'], ['6D102']),
-      fiche('K1206', ['Animateur / Animatrice socioculturel', 'Coordinateur / Coordinatrice de projets', 'Médiateur / Médiatrice', 'Quatrième'], ['6D102', '6D108', '6D105']),
-      fiche('K1207', ['Intervenant / Intervenante d’action sociale'], ['6D108']),
-      fiche('K2111', ['Formateur / Formatrice'], ['6D105', '6D102']),
+      fiche('D1106', ['Vendeur / Vendeuse en épicerie'], ['6D102']),
+      fiche('D1214', ['Vendeur / Vendeuse en prêt-à-porter', 'Vendeur / Vendeuse en lingerie'], ['6D102']),
+      fiche('D1505', ['Hôte / Hôtesse de caisse', 'Caissier / Caissière'], ['6D102']),
+      fiche('D1507', ['Employé / Employée de rayon libre-service'], ['6D102']),
+      fiche('F1106', ["Ingénieur / Ingénieure d'études en génie climatique"], ['6D108']),
+      fiche('F1603', ['Plombier / Plombière sanitaire', 'Installateur / Installatrice chauffage et climatisation'], ['6D108']),
+      fiche('G1201', ['Guide-accompagnateur / Guide-accompagnatrice de pêche'], ['6D105', '6D108', '6D102']),
+      fiche('G1203', ['Animateur / Animatrice jeunesse', "Animateur / Animatrice d'accueil périscolaire"], ['6D102']),
+      fiche('G1603', ['Equipier polyvalent / Equipière polyvalente de restauration rapide'], ['6D102', '6D108']),
+      fiche('H2501', ['Opérateur / Opératrice de traitement thermique'], ['6D105', '6D108', '6D102']),
+      fiche('H2909', ["Agent / Agente d'équipement automatisé de fabrication"], ['6D108']),
+      fiche('I1604', ['Mécanicien / Mécanicienne automobile'], ['6D108']),
+      fiche('J1501', ['Aide-soignant / Aide-soignante'], ['6D102']),
+      fiche('K1206', ['Animateur coordinateur socioculturel / Animatrice coordinatrice socioculturelle'], ['6D102', '6D105']),
+      fiche('K1303', ["Garde d'enfant"], ['6D102']),
+      fiche('M1601', ["Chargé / Chargée d'accueil"], ['6D102', '6D108']),
+      fiche('N1103', ['Préparateur / Préparatrice de commandes'], ['6D108']),
       fiche('N1301', ['Chef / Cheffe d’équipe logistique'], ['6D108', '6D102']),
     ],
   };
@@ -43,7 +69,7 @@ function inputs(overrides: Partial<CareerPathsInputs> = {}): CareerPathsInputs {
       {
         code: 'transversal',
         insufficient: false,
-        strengths: ['esprit_d_equipe', 'autonomie'],
+        strengths: ['esprit_d_equipe', 'autonomie', 'leadership'],
         skills: [
           { code: 'esprit_d_equipe', name: "Esprit d'équipe" },
           { code: 'autonomie', name: 'Autonomie' },
@@ -60,10 +86,14 @@ function inputs(overrides: Partial<CareerPathsInputs> = {}): CareerPathsInputs {
     ],
     reference: reference(),
     declaredSectors: [],
+    ambitions: null,
     source: 'ROME 4.0 (France Travail), version 26M10',
     ...overrides,
   };
 }
+
+const codes = (result: ReturnType<typeof computeCareerPaths>) => result.paths.map((path) => path.ficheCode);
+const NICHE = ['G1201', 'H2501'];
 
 describe('pistes métiers : cas où rien n’est proposé (jamais de piste au hasard)', () => {
   it('sans référentiel ROME', () => {
@@ -71,128 +101,108 @@ describe('pistes métiers : cas où rien n’est proposé (jamais de piste au ha
     expect(computeCareerPaths(inputs({ reference: { domains: {}, fiches: [] } }))).toMatchObject({ reason: 'no_reference' });
   });
 
-  it('sans correspondance validée', () => {
+  it('ni projet ni secteur : il faut des correspondances validées et des points d’appui', () => {
     expect(computeCareerPaths(inputs({ mappings: [] }))).toMatchObject({ status: 'unavailable', reason: 'no_validated_mappings' });
+    const insufficient = inputs().frameworks.map((framework) => ({ ...framework, insufficient: true, strengths: [] }));
+    expect(computeCareerPaths(inputs({ frameworks: insufficient }))).toMatchObject({ status: 'unavailable', reason: 'no_strengths' });
+    const unlinked = [{ code: 'transversal', insufficient: false, strengths: ['autre'], skills: [{ code: 'autre', name: 'Autre' }] }];
+    expect(computeCareerPaths(inputs({ frameworks: unlinked }))).toMatchObject({ status: 'unavailable', reason: 'no_anchors', strengths: ['Autre'] });
   });
 
-  it('sans point d’appui (règle existante du moteur d’évaluation : trop peu de compétences observées)', () => {
-    const frameworks = inputs().frameworks.map((framework) => ({ ...framework, insufficient: true, strengths: [] }));
-    expect(computeCareerPaths(inputs({ frameworks }))).toMatchObject({ status: 'unavailable', reason: 'no_strengths' });
-  });
-
-  it('quand les points d’appui ne sont reliés à aucun savoir-être', () => {
-    const frameworks = [{ code: 'transversal', insufficient: false, strengths: ['leadership_bis'], skills: [{ code: 'leadership_bis', name: 'Autre' }] }];
-    expect(computeCareerPaths(inputs({ frameworks }))).toMatchObject({ status: 'unavailable', reason: 'no_anchors', strengths: ['Autre'] });
-  });
-
-  it('un référentiel marqué « insuffisant » ne fournit aucun point d’appui, même si la liste n’est pas vide', () => {
-    const frameworks = [{ code: 'transversal', insufficient: true, strengths: ['autonomie'], skills: [{ code: 'autonomie', name: 'Autonomie' }] }];
-    expect(computeCareerPaths(inputs({ frameworks }))).toMatchObject({ reason: 'no_strengths' });
+  it('un projet sans mot de métier (« Je ne sais pas du tout ») ne donne aucun mot à chercher', () => {
+    expect(projectTerms('Je ne sais pas du tout')).toEqual([]);
+    expect(projectTerms('je ne sais pas encor')).toEqual([]);
+    expect(projectTerms(null)).toEqual([]);
   });
 });
 
-describe('pistes métiers : trois pistes, impartiales', () => {
-  it('sans secteur déclaré : trois pistes « d’après vos points d’appui », dans trois grands domaines différents', () => {
-    const result = computeCareerPaths(inputs());
+describe('pistes métiers : le projet écrit d’abord', () => {
+  it('« animateur dans les écoles » donne des métiers d’animateur, jamais un métier de niche', () => {
+    const result = computeCareerPaths(inputs({ ambitions: 'animateur dans les écoles', declaredSectors: ['sante_social', 'sport_animation'] }));
     expect(result.status).toBe('ok');
-    expect(result.paths).toHaveLength(3);
-    expect(result.paths.every((path) => path.basis === 'strengths')).toBe(true);
-    expect(new Set(result.paths.map((path) => path.domain.code)).size).toBe(3);
-    expect(new Set(result.paths.map((path) => path.subdomain.code)).size).toBe(3);
+    expect(result.paths[0]).toMatchObject({ basis: 'declared_project', ficheCode: 'G1203' });
+    expect(result.paths[0]!.examples[0]).toMatch(/^Animateur/);
+    expect(result.paths.filter((path) => path.basis === 'declared_project').length).toBeLessThanOrEqual(2);
+    for (const code of NICHE) expect(codes(result)).not.toContain(code);
   });
 
-  it('la famille de métiers où les points d’appui comptent le plus souvent passe devant une famille d’une seule fiche (K12 : deux fiches proches, N13 : une seule)', () => {
-    const [first, second] = computeCareerPaths(inputs()).paths;
-    expect(first).toMatchObject({ ficheCode: 'K1206', domain: { label: 'Services à la personne et à la collectivité' } });
-    expect(second).toMatchObject({ ficheCode: 'N1301', subdomain: { code: 'N13' }, domain: { code: 'N', label: 'Transport et Logistique' } });
-    expect(second!.anchors.map((anchor) => anchor.code).sort()).toEqual(['6D102', '6D108']);
+  it('le projet suffit, même sans correspondance validée ni point d’appui (la piste n’affiche alors aucun savoir-être)', () => {
+    const result = computeCareerPaths(inputs({ ambitions: 'Vente', mappings: [] }));
+    expect(result.status).toBe('ok');
+    expect(result.paths.every((path) => path.basis === 'declared_project' && path.anchors.length === 0)).toBe(true);
+    expect(result.paths[0]!.examples[0]).toMatch(/^Vendeur/);
   });
 
-  it('hors secteurs déclarés, aucune famille de niche (instruments de musique, services funéraires)', () => {
+  it('un métier hors de portée, même avec une formation, n’est pas proposé (« climatisation » sans diplôme)', () => {
+    const result = computeCareerPaths(inputs({ ambitions: 'Climatisation', profile: { studyLevel: 'sans_diplome', experience: 'aucune', twoYearPlan: 'emploi' } }));
+    expect(codes(result)).toContain('F1603');
+    expect(codes(result)).not.toContain('F1106');
+    expect(result.paths[0]!.examples[0]).toBe('Installateur / Installatrice chauffage et climatisation');
+  });
+
+  it('la seconde piste du projet doit être un métier courant ou reprendre deux mots du projet', () => {
+    const result = computeCareerPaths(inputs({ ambitions: 'travailler dans la mécanique auto' }));
+    expect(codes(result)).toEqual(['I1604']);
+  });
+
+  it('le texte du projet n’est jamais conservé dans le bilan', () => {
+    const result = computeCareerPaths(inputs({ ambitions: 'animateur dans les écoles de Nîmes', declaredSectors: ['commerce_vente'] }));
+    const stored = JSON.stringify(result);
+    expect(stored).not.toMatch(/Nîmes|écoles/);
+    expect(stored).not.toMatch(/commerce_vente|Commerce & vente/);
+  });
+});
+
+describe('pistes métiers : métiers d’entrée des secteurs visés', () => {
+  it('un secteur : ses métiers d’entrée, dans des domaines professionnels différents, jamais un métier de niche', () => {
+    const result = computeCareerPaths(inputs({ declaredSectors: ['commerce_vente'] }));
+    expect(result.paths.every((path) => path.basis === 'declared_sector')).toBe(true);
+    expect(codes(result)).toEqual(['D1214', 'D1507', 'D1106']);
+    for (const code of NICHE) expect(codes(result)).not.toContain(code);
+  });
+
+  it('plusieurs secteurs : un métier par secteur, à tour de rôle', () => {
+    const result = computeCareerPaths(inputs({ declaredSectors: ['hotellerie_restauration', 'commerce_vente'] }));
+    expect(codes(result)).toEqual(['G1603', 'D1214', 'D1507']);
+  });
+
+  it('les points d’appui réordonnent seulement les trois premiers métiers d’un secteur', () => {
     const ref = reference();
-    ref.domains.B = 'Arts et façonnage d’ouvrages d’art';
-    ref.domains.B15 = 'Instruments de musique';
-    ref.domains.K26 = 'Services funéraires';
-    ref.fiches.push({ code: 'B1501', appellations: ['Facteur / Factrice d’instruments'], savoirEtre: ['6D102', '6D108'] });
-    ref.fiches.push({ code: 'K2601', appellations: ['Conseiller / Conseillère funéraire'], savoirEtre: ['6D102', '6D108'] });
-    const codes = computeCareerPaths(inputs({ reference: ref })).paths.map((path) => path.subdomain.code);
-    expect(codes).not.toContain('B15');
-    expect(codes).not.toContain('K26');
-    // Mais une personne qui vise l’art et le design peut se voir proposer cette famille.
-    const art = computeCareerPaths(inputs({ reference: ref, declaredSectors: ['art_design'] })).paths.map((path) => path.subdomain.code);
-    expect(art).toContain('B15');
+    ref.fiches.find((fiche) => fiche.code === 'D1505')!.savoirEtre = ['6D105', '6D108', '6D102'];
+    ref.fiches.find((fiche) => fiche.code === 'D1106')!.savoirEtre = ['6D105', '6D108', '6D102'];
+    const result = computeCareerPaths(inputs({ reference: ref, declaredSectors: ['commerce_vente'] }));
+    // D1505 (3e de la liste) passe devant ; D1106 (4e) ne double pas les métiers plus courants.
+    expect(codes(result)).toEqual(['D1505', 'D1214', 'D1106']);
   });
 
-  it('un savoir-être non relié à un point d’appui n’est jamais un ancrage (6D105 : leadership n’est pas un point d’appui)', () => {
+  it('un métier d’entrée hors de portée du parcours est écarté', () => {
+    const ref = reference();
+    ref.fiches.find((fiche) => fiche.code === 'D1214')!.appellations = ['Responsable de rayon prêt-à-porter'];
+    const result = computeCareerPaths(inputs({ reference: ref, declaredSectors: ['commerce_vente'], profile: { studyLevel: 'sans_diplome', experience: 'aucune', twoYearPlan: 'emploi' } }));
+    expect(result.adapted).toBe(true);
+    expect(codes(result)).not.toContain('D1214');
+  });
+
+  it('« Autre » seul et un code inconnu reviennent à ne rien déclarer', () => {
+    expect(codes(computeCareerPaths(inputs({ declaredSectors: ['autre'] })))).toEqual(codes(computeCareerPaths(inputs())));
+    expect(codes(computeCareerPaths(inputs({ declaredSectors: ['inconnu'] })))).toEqual(codes(computeCareerPaths(inputs())));
+  });
+});
+
+describe('pistes métiers : ni projet ni secteur', () => {
+  it('métiers d’entrée de tous horizons, d’après les points d’appui, chacun avec ce qui en rapproche', () => {
     const result = computeCareerPaths(inputs());
-    expect(result.paths.flatMap((path) => path.anchors.map((anchor) => anchor.code))).not.toContain('6D105');
+    expect(result.paths.length).toBe(3);
+    expect(result.paths.every((path) => path.basis === 'strengths' && path.anchors.length > 0)).toBe(true);
+    for (const path of result.paths) expect(GENERAL_STARTER_FICHES).toContain(path.ficheCode);
+    expect(result.paths[0]!.anchors[0]!.happiSkills.length).toBeGreaterThan(0);
   });
 
-  it('chaque ancrage cite les compétences HAPPI observées qui y mènent', () => {
-    const first = computeCareerPaths(inputs()).paths.find((path) => path.ficheCode === 'K1206');
-    expect(first!.anchors.find((anchor) => anchor.code === '6D102')).toEqual({ code: '6D102', label: SE_LABELS['6D102'], happiSkills: ["Esprit d'équipe"] });
-  });
-
-  it('exemples : appellations officielles, sans doublon, trois au plus, les plus accessibles d’abord', () => {
-    const result = computeCareerPaths(inputs());
-    const k1206 = result.paths.find((path) => path.ficheCode === 'K1206')!;
-    expect(k1206.examples).toEqual(['Animateur / Animatrice socioculturel', 'Médiateur / Médiatrice', 'Quatrième']);
-    const g1203 = computeCareerPaths(inputs({ declaredSectors: ['sport_animation'] })).paths.find((path) => path.ficheCode === 'G1203');
-    expect(g1203?.examples).toEqual(['Animateur / Animatrice de loisirs']);
-  });
-
-  it('avec des secteurs déclarés : deux pistes dans ces secteurs, puis une ouverture hors de ces secteurs', () => {
-    const result = computeCareerPaths(inputs({ declaredSectors: ['sante_social', 'sport_animation'] }));
-    expect(result.paths.map((path) => path.basis)).toEqual(['declared_sector', 'declared_sector', 'opening']);
-    const [, , third] = result.paths;
-    // L'ouverture n'appartient à aucun secteur déclaré.
-    const declaredPrefixes = [...SECTOR_ROME_PREFIXES.sante_social, ...SECTOR_ROME_PREFIXES.sport_animation];
-    expect(declaredPrefixes.some((prefix) => third!.ficheCode.startsWith(prefix))).toBe(false);
-  });
-
-  it('un seul secteur déclaré : une piste dedans, deux ouvertures dans d’autres grands domaines', () => {
-    const result = computeCareerPaths(inputs({ declaredSectors: ['transport_logistique'] }));
-    expect(result.paths.map((path) => path.basis)).toEqual(['declared_sector', 'opening', 'opening']);
-    expect(result.paths[0]!.ficheCode).toBe('N1301');
-    expect(new Set(result.paths.map((path) => path.domain.code)).size).toBe(3);
-  });
-
-  it('« Autre » seul revient à ne rien déclarer', () => {
-    const result = computeCareerPaths(inputs({ declaredSectors: ['autre'] }));
-    expect(result.paths.every((path) => path.basis === 'strengths')).toBe(true);
-  });
-
-  it('un code de secteur inconnu est ignoré', () => {
-    expect(computeCareerPaths(inputs({ declaredSectors: ['astronaute'] })).paths.every((path) => path.basis === 'strengths')).toBe(true);
-  });
-
-  it('le bilan ne conserve jamais les secteurs déclarés (ni code, ni libellé)', () => {
-    const text = JSON.stringify(computeCareerPaths(inputs({ declaredSectors: ['sante_social', 'sport_animation'] })));
-    expect(text).not.toMatch(/sante_social|sport_animation|Santé & social|Sport & animation/);
-  });
-
-  it('déterministe : les mêmes données donnent les mêmes pistes, dans le même ordre', () => {
-    const a = computeCareerPaths(inputs({ declaredSectors: ['sante_social'] }));
-    const b = computeCareerPaths(inputs({ declaredSectors: ['sante_social'] }));
-    expect(a).toEqual(b);
-  });
-
-  it('moins de trois domaines possibles : moins de trois pistes, jamais de remplissage hors ancrage', () => {
-    const tiny: RomeReference = { domains: { K: 'Services', K12: 'Action sociale' }, fiches: [{ code: 'K1206', appellations: ['Animateur'], savoirEtre: ['6D102'] }] };
-    const result = computeCareerPaths(inputs({ reference: tiny }));
-    expect(result.status).toBe('ok');
-    expect(result.paths).toHaveLength(1);
-  });
-
-  it('aucun chiffre de score n’est exposé dans le résultat', () => {
-    const text = JSON.stringify(computeCareerPaths(inputs({ declaredSectors: ['sante_social'] })));
-    expect(text).not.toMatch(/score|%|rang/i);
-  });
-
-  it('cite la source et la version du moteur, et liste les points d’appui utilisés', () => {
-    const result = computeCareerPaths(inputs());
-    expect(result).toMatchObject({ engineVersion: 'pistes-1.2', source: 'ROME 4.0 (France Travail), version 26M10' });
-    expect(result.strengths).toEqual(["Esprit d'équipe", 'Autonomie']);
+  it('déterministe, sans aucun score exposé, avec la source, la version et les points d’appui utilisés', () => {
+    const first = computeCareerPaths(inputs({ ambitions: 'Vente', declaredSectors: ['sport_animation'] }));
+    expect(computeCareerPaths(inputs({ ambitions: 'Vente', declaredSectors: ['sport_animation'] }))).toEqual(first);
+    expect(JSON.stringify(first)).not.toMatch(/"(rank|score|coverage|weight)"/);
+    expect(first).toMatchObject({ engineVersion: 'pistes-2.0', source: 'ROME 4.0 (France Travail), version 26M10', strengths: ["Esprit d'équipe", 'Autonomie', 'Leadership'] });
   });
 });
 
@@ -204,30 +214,13 @@ describe('correspondance secteurs du questionnaire ↔ ROME', () => {
       for (const prefix of prefixes) expect(prefix).toMatch(/^[A-N]([0-9]{2})?$/);
     }
   });
-});
 
-describe('pistes métiers : parcours déclaré', () => {
-  const withLab = (): RomeReference => {
-    const ref = reference();
-    ref.domains.J = 'Santé';
-    ref.domains.J13 = 'Analyses médicales';
-    ref.fiches.push({ code: 'J1302', appellations: ['Chef / Cheffe de laboratoire biologique', 'Biologiste médical'], savoirEtre: ['6D105', '6D108', '6D102'] });
-    return ref;
-  };
-
-  it('sans parcours connu, un métier d’encadrement qualifié peut ressortir, pas un métier d’études longues', () => {
-    const result = computeCareerPaths(inputs({ reference: withLab(), declaredSectors: [] }));
-    expect(result.adapted).toBe(false);
-    expect(result.paths.map((path) => path.ficheCode)).toContain('J1302');
-    expect(result.paths.find((path) => path.ficheCode === 'J1302')?.examples).toEqual(['Chef / Cheffe de laboratoire biologique']);
-  });
-
-  it('sans diplôme, il est écarté au profit de métiers accessibles', () => {
-    const result = computeCareerPaths(inputs({ reference: withLab(), declaredSectors: [], profile: { studyLevel: 'sans_diplome', experience: 'aucune', twoYearPlan: 'emploi' } }));
-    expect(result.adapted).toBe(true);
-    expect(result.paths.map((path) => path.ficheCode)).not.toContain('J1302');
-    expect(result.paths.length).toBeGreaterThan(0);
-    for (const path of result.paths) for (const example of path.examples) expect(example).not.toMatch(/Coordinat|laboratoire|Biolog/);
+  it('chaque secteur sauf « Autre » a des métiers d’entrée, codés comme des fiches ROME', () => {
+    for (const [code, fiches] of Object.entries(SECTOR_STARTER_FICHES)) {
+      if (code === 'autre') expect(fiches).toEqual([]);
+      else expect(fiches.length).toBeGreaterThanOrEqual(2);
+      for (const fiche of fiches) expect(fiche).toMatch(/^[A-N][0-9]{4}$/);
+    }
   });
 });
 
@@ -248,21 +241,21 @@ describe('pistes métiers : choix du formateur', () => {
   });
 
   it('accepte une fiche sans lien avec les points d’appui, et refuse une fiche inconnue', () => {
-    expect(careerPathForFiche(inputs({ mappings: [] }), 'K2111')?.anchors).toEqual([]);
+    expect(careerPathForFiche(inputs({ mappings: [] }), 'K1303')?.anchors).toEqual([]);
     expect(careerPathForFiche(inputs(), 'Z9999')).toBeNull();
   });
 
   it('remplace seulement les emplacements choisis, sans toucher aux pistes calculées', () => {
-    const computed = computeCareerPaths(inputs());
-    const chosen = careerPathForFiche(inputs(), 'K2111')!;
+    const computed = computeCareerPaths(inputs({ declaredSectors: ['commerce_vente'] }));
+    const chosen = careerPathForFiche(inputs(), 'K1303')!;
     const merged = effectiveCareerPaths(computed, [null, chosen])!;
-    expect(merged.paths.map((path) => path.ficheCode)).toEqual([computed.paths[0]!.ficheCode, 'K2111', computed.paths[2]!.ficheCode]);
-    expect(computed.paths[1]!.ficheCode).not.toBe('K2111');
+    expect(merged.paths.map((path) => path.ficheCode)).toEqual([computed.paths[0]!.ficheCode, 'K1303', computed.paths[2]!.ficheCode]);
+    expect(computed.paths[1]!.ficheCode).not.toBe('K1303');
     expect(effectiveCareerPaths(computed, [])).toBe(computed);
   });
 
   it('propose les métiers choisis même quand aucune piste n’a pu être calculée', () => {
-    const chosen = careerPathForFiche(inputs(), 'K2111')!;
+    const chosen = careerPathForFiche(inputs(), 'K1303')!;
     const unavailable = computeCareerPaths(inputs({ mappings: [] }));
     expect(effectiveCareerPaths(unavailable, [chosen])).toMatchObject({ status: 'ok', reason: null, paths: [chosen] });
     expect(effectiveCareerPaths(null, [null, null, chosen])).toMatchObject({ status: 'ok', paths: [chosen] });
